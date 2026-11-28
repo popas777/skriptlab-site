@@ -89,8 +89,14 @@ button.danger { color: var(--danger); }
 .book-image img { display: block; width: 100%; height: auto; aspect-ratio: 3/2; object-fit: cover; border-radius: 2px; }
 .book-image figcaption { margin-top: .65rem; color: var(--book-muted); font: italic .95rem/1.45 var(--serif); }
 .book-copy { border-left: 1px solid #dacfba; }
+.cover-copy { container-type: inline-size; }
 .cover-copy > * + * { margin-top: 1rem; }
-.cover-copy h2 { font: 600 clamp(2.3rem, 6vw, 4.65rem)/1 var(--serif); letter-spacing: -.05em; overflow-wrap: anywhere; }
+.cover-copy h2 {
+  font: 600 clamp(2.3rem, 6vw, 4.65rem)/1 var(--serif);
+  font-size: clamp(2rem, 13cqi, 4.65rem);
+  letter-spacing: -.05em;
+  overflow-wrap: anywhere;
+}
 .cover-author { font-weight: 700; color: #36543f; }
 .cover-description { font: 1.14rem/1.58 var(--serif); color: var(--book-ink); }
 .cover-source { color: var(--book-muted); font-size: .82rem; }
