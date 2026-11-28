@@ -811,7 +811,7 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
         'view-kirjoita-editoi', 'view-minun-aaneni', 'view-mobiilieditori', 'view-oikoluku',
         'view-kaannoksen-viimeistely', 'view-kuvitus',
         'view-taitto', 'view-tuotetiedot', 'view-julkaisupaketti',
-        'view-audio', 'view-viimeistely', 'view-kirjasto', 'view-kirjailijat', 'view-kirjasuositukset', 'view-tilaukset'
+        'view-audio', 'view-kuvakertomus', 'view-viimeistely', 'view-kirjasto', 'view-kirjailijat', 'view-kirjasuositukset', 'view-tilaukset'
     ]);
     const accessModuleViews = {
         manuscripts: ['view-kirjani'],
@@ -837,7 +837,7 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
         biography: ['view-elamakerta'],
         product_info: ['view-tuotetiedot'],
         marketing: ['view-markkinointi'],
-        audio: ['view-audio'],
+        audio: ['view-audio', 'view-kuvakertomus'],
         video: ['view-video'],
         world_studio: ['view-3d-studio'],
         comics: ['view-sarjakuvat'],
@@ -5119,6 +5119,7 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
             toggleThemeBtn.textContent = '🌓';
         }
         syncElamakertaTheme();
+        syncKuvakertomusFrame();
         refreshLibraryFrame();
     });
 
@@ -5203,6 +5204,7 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
                 && ['view-kirjasto', 'view-kirjailijat', 'view-kirjasuositukset', 'view-tilaukset'].includes(viewId);
         }
         if (viewId === 'view-elamakerta' && (!verifiedSessionToken || !hasWorkspaceAccess(viewId))) return false;
+        if (viewId === 'view-kuvakertomus' && !verifiedSessionToken) return false;
         if (showcaseDemoMode) return showcaseDemoViews.has(navViewFor(viewId));
         if (isBasicNavigation() && basicHiddenViews.has(viewId)) return false;
         // Other plans can discover modules; the server guards their actions.
@@ -5378,6 +5380,23 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
         }
     }
 
+    function syncKuvakertomusFrame() {
+        const frame = document.getElementById('kuvakertomus-frame');
+        if (!frame) return;
+        const active = currentViewId === 'view-kuvakertomus';
+        if (active && !frame.hasAttribute('src')) {
+            frame.src = frame.dataset.src;
+            return;
+        }
+        if (frame.hasAttribute('src')) {
+            frame.contentWindow?.postMessage({
+                type: 'skriptlab:kuvakertomus-active',
+                active,
+                theme: document.documentElement.dataset.theme,
+            }, window.location.origin);
+        }
+    }
+
     function openModule(viewId) {
         viewId = canonicalViewId(viewId);
         let activeNavViewId = viewId;
@@ -5394,6 +5413,7 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
         deactivateElamakertaFrame(activeNavViewId);
         syncElamakertaWorkspace(activeNavViewId);
         currentViewId = activeNavViewId;
+        syncKuvakertomusFrame();
         if (refreshBiographyMenu) decorateModuleNavigation();
         document.getElementById('world-studio-frame')?.contentWindow?.postMessage({ type: 'skriptlab:world-studio-active', active: currentViewId === 'view-3d-studio' }, window.location.origin);
         autoHideSidebarForView(currentViewId);
@@ -5565,7 +5585,7 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
             applyShowcaseTerminology(document.getElementById(nextViewId));
         });
     });
-    const linkedView = { '#elamakerta': 'view-elamakerta', '#minun-aaneni': 'view-minun-aaneni', '#kirjasuositukset': 'view-kirjasuositukset' }[window.location.hash];
+    const linkedView = { '#elamakerta': 'view-elamakerta', '#minun-aaneni': 'view-minun-aaneni', '#kirjasuositukset': 'view-kirjasuositukset', '#kuvakertomus': 'view-kuvakertomus' }[window.location.hash];
     openModule(linkedView || currentViewId);
     
     // Alistetaan globaaliksi, jotta onclickit HTML:ssä toimivat

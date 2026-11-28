@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "title": "Koivu ja tähti",
+  "author": "Zacharias Topelius",
+  "description": "Sota on vienyt sisarukset kauas kotoa. Löytävätkö he takaisin yhden koivun ja sen oksien välistä näkyvän tähden avulla?",
+  "source": "Lyhyt sovitus sadusta Koivu ja tähti, Lukemisia lapsille 3 (Werner Söderström, 1893). Luentaan on käytetty kolmea Gemini-tekoälyääntä.",
+  "cover": "muisto.jpg",
+  "coverPrompt": "Kaksi sisarusta istuu hirsitalon portailla iltahämärässä. Havupuiden ylle syttyy ensimmäinen tähti. Akvarelli ja muste.",
+  "referencePrompt": "Isoveljellä on tummanruskeat hiukset ja tummansininen sarkatakki. Nuoremmalla sisarella on vaalea ruskea palmikko ja ruosteenpunainen hartiahuivi. 1700-luvun alun Suomi, luonnonvalkoinen paperi, akvarelli ja ruskea muste.",
+  "music": "taustamusiikki.m4a",
+  "musicGain": 0.09,
+  "roles": [
+    {"id": "narrator", "name": "Kertoja", "voice": "Charon"},
+    {"id": "brother", "name": "Veli", "voice": "Puck"},
+    {"id": "sister", "name": "Sisar", "voice": "Aoede"}
+  ],
+  "scenes": [
+    {
+      "id": "muisto", "title": "Muisto kodista", "image": "muisto.jpg",
+      "caption": "Sisarukset istuvat iltahämärässä vieraan talon portailla.",
+      "prompt": "Kaksi sisarusta istuu hämärässä hirsitalon portailla. Kuusten ylle syttyy ensimmäinen tähti. Hento akvarelli ja ruskea muste.",
+      "turns": [
+        {"id": "muisto-1", "role": "narrator", "text": "Sodan aikana kaksi lasta oli joutunut kauas kotoaan. Vuodet kuluivat vieraassa maassa. Eräänä iltana veli pyysi sisartaan katsomaan taivaalle.", "audio": "muisto-1.m4a"},
+        {"id": "muisto-2", "role": "brother", "text": "Muistatko pihakoivun? Illalla sen oksien välistä näkyi yksi kirkas tähti.", "audio": "muisto-2.m4a"},
+        {"id": "muisto-3", "role": "sister", "text": "Muistan tähden. Mutta mistä me löydämme oikean koivun?", "audio": "muisto-3.m4a"},
+        {"id": "muisto-4", "role": "brother", "text": "Kun näemme sen, me tunnemme sen. Lähdetään etsimään kotia.", "audio": "muisto-4.m4a"}
+      ]
+    },
+    {
+      "id": "matka", "title": "Lintujen jäljillä", "image": "matka.jpg",
+      "caption": "Kaksi lintua lentää edellä, kun lapset seuraavat rantapolkua.",
+      "prompt": "Sisarukset kulkevat suomalaisen järven rantapolkua. Kaksi pientä lintua johdattaa heitä. Hillitty akvarelli, havunvihreä ja ruosteenpunainen.",
+      "turns": [
+        {"id": "matka-1", "role": "narrator", "text": "Lapset lähtivät kulkemaan. He kulkivat metsiä, soita ja vieraita kyliä. Kun tie haarautui, kaksi pientä lintua lehahti heidän edellään oksalta toiselle.", "audio": "matka-1.m4a"},
+        {"id": "matka-2", "role": "sister", "text": "Katso, ne pysähtyivät taas. Aivan kuin ne odottaisivat meitä.", "audio": "matka-2.m4a"},
+        {"id": "matka-3", "role": "brother", "text": "Mennään niiden perässä. Jostakin tämän metsän takaa alkaa tuttu maa.", "audio": "matka-3.m4a"},
+        {"id": "matka-4", "role": "narrator", "text": "Pitkän matkan jälkeen he tulivat talolle, jonka pihassa kasvoi suuri koivu. He jäivät odottamaan hämärää.", "audio": "matka-4.m4a"}
+      ]
+    },
+    {
+      "id": "koti", "title": "Tähti koivun oksissa", "image": "koti.jpg",
+      "caption": "Tähti näkyy koivun oksien välistä. Tuvan ovella odottavat vanhemmat.",
+      "prompt": "Hämärä suomalainen kotipiha, suuri valkorunkoinen koivu, tähti sen oksien välissä. Sisarukset katsovat lämpimästi valaistulle tuvan ovelle.",
+      "turns": [
+        {"id": "koti-1", "role": "narrator", "text": "Ilta pimeni. Koivun lehdet liikkuivat hiljaa, ja niiden lomasta syttyi tuttu kirkas valo.", "audio": "koti-1.m4a"},
+        {"id": "koti-2", "role": "sister", "text": "Tuossa se on. Meidän tähtemme!", "audio": "koti-2.m4a"},
+        {"id": "koti-3", "role": "brother", "text": "Nyt minä tunnen pihankin. Mennään ovelle.", "audio": "koti-3.m4a"},
+        {"id": "koti-4", "role": "narrator", "text": "Tuvan ovi avautui. Isä ja äiti tulivat vastaan, ja niin pitkä matka päättyi. Ulkona koivu humisi, ja tähti loisti sen oksien välissä.", "audio": "koti-4.m4a"}
+      ]
+    }
+  ]
+}
