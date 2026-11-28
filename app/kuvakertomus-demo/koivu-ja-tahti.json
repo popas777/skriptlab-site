@@ -7,7 +7,7 @@
   "cover": "muisto.jpg",
   "coverPrompt": "Kaksi sisarusta istuu hirsitalon portailla iltahämärässä. Havupuiden ylle syttyy ensimmäinen tähti. Akvarelli ja muste.",
   "referencePrompt": "Isoveljellä on tummanruskeat hiukset ja tummansininen sarkatakki. Nuoremmalla sisarella on vaalea ruskea palmikko ja ruosteenpunainen hartiahuivi. 1700-luvun alun Suomi, luonnonvalkoinen paperi, akvarelli ja ruskea muste.",
-  "music": "taustamusiikki.m4a",
+  "music": "taustamusiikki-6-sivua.m4a",
   "musicGain": 0.09,
   "roles": [
     {"id": "narrator", "name": "Kertoja", "voice": "Charon"},
@@ -27,14 +27,46 @@
       ]
     },
     {
+      "id": "kuutamo", "title": "Lähtö kuutamossa", "image": "kuutamo.jpg",
+      "caption": "Sisarukset lähtevät vieraasta talosta yön valaisemalle polulle.",
+      "prompt": "1700-luvun hirsitalo kuutamossa. Tummatukkainen isoveli ja punahuivinen pikkusisar sulkevat portin hiljaa ja lähtevät metsätielle. Akvarelli ja ruskea muste.",
+      "turns": [
+        {"id": "kuutamo-1", "role": "narrator", "text": "Vieraan talon väki oli kuullut, että Suomessa vallitsi taas rauha. Kotimatka oli heidän mielestään lapsille liian pitkä. Eräänä kuutamoyönä veli kokosi vaatteet nyytiksi.", "audio": "kuutamo-1.m4a"},
+        {"id": "kuutamo-2", "role": "sister", "text": "Entä jos emme löydä tietä? Pimeässä kaikki polut näyttävät samanlaisilta.", "audio": "kuutamo-2.m4a"},
+        {"id": "kuutamo-3", "role": "brother", "text": "Kuljetaan sitä kohti, mihin aurinko kesäiltaisin laskee. Sieltä päin me tulimme.", "audio": "kuutamo-3.m4a"},
+        {"id": "kuutamo-4", "role": "narrator", "text": "Sisar kietoi huivin hartioilleen. He nostivat portin salvan ja lähtivät polulle, jota kuu valaisi.", "audio": "kuutamo-4.m4a"}
+      ]
+    },
+    {
       "id": "matka", "title": "Lintujen jäljillä", "image": "matka.jpg",
       "caption": "Kaksi lintua lentää edellä, kun lapset seuraavat rantapolkua.",
       "prompt": "Sisarukset kulkevat suomalaisen järven rantapolkua. Kaksi pientä lintua johdattaa heitä. Hillitty akvarelli, havunvihreä ja ruosteenpunainen.",
       "turns": [
         {"id": "matka-1", "role": "narrator", "text": "Lapset lähtivät kulkemaan. He kulkivat metsiä, soita ja vieraita kyliä. Kun tie haarautui, kaksi pientä lintua lehahti heidän edellään oksalta toiselle.", "audio": "matka-1.m4a"},
         {"id": "matka-2", "role": "sister", "text": "Katso, ne pysähtyivät taas. Aivan kuin ne odottaisivat meitä.", "audio": "matka-2.m4a"},
-        {"id": "matka-3", "role": "brother", "text": "Mennään niiden perässä. Jostakin tämän metsän takaa alkaa tuttu maa.", "audio": "matka-3.m4a"},
-        {"id": "matka-4", "role": "narrator", "text": "Pitkän matkan jälkeen he tulivat talolle, jonka pihassa kasvoi suuri koivu. He jäivät odottamaan hämärää.", "audio": "matka-4.m4a"}
+        {"id": "matka-3", "role": "brother", "text": "Mennään niiden perässä. Jostakin tämän metsän takaa alkaa tuttu maa.", "audio": "matka-3.m4a"}
+      ]
+    },
+    {
+      "id": "kotikieli", "title": "Kodin kieltä", "image": "kotikieli.jpg",
+      "caption": "Uuden hirsituvan pihassa nauriita kuoriva lapsi pysähtyy kuuntelemaan matkalaisia.",
+      "prompt": "Matkalaiset saapuvat vaaleasta hirrestä rakennetun tuvan pihalle. Lapsi istuu portaalla nauriskori vieressään. Illan lämmin valo, akvarelli, ruskea muste.",
+      "turns": [
+        {"id": "kotikieli-1", "role": "narrator", "text": "He soutivat järvien yli ja kulkivat harjulta toiselle. Eräänä iltana he tulivat uuteen hirsitaloon. Pihassa istui lapsi kuorimassa nauriita. Hän pyysi heidät tupaan syömään.", "audio": "kotikieli-1.m4a"},
+        {"id": "kotikieli-2", "role": "sister", "text": "Miksi sinä hymyilet noin leveästi? Sinullakin on ollut koko päivän nälkä.", "audio": "kotikieli-2.m4a"},
+        {"id": "kotikieli-3", "role": "brother", "text": "Kuuntele, miten hän puhuu. Isä ja äiti käyttivät aivan samoja sanoja. Nyt voimme alkaa etsiä koivuamme.", "audio": "kotikieli-3.m4a"},
+        {"id": "kotikieli-4", "role": "narrator", "text": "Tuvassa he saivat ruokaa ja yösijan. Aamulla he jatkoivat matkaa ja kyselivät koivua talosta taloon.", "audio": "kotikieli-4.m4a"}
+      ]
+    },
+    {
+      "id": "pihalla", "title": "Koivun juurella", "image": "pihalla.jpg",
+      "caption": "Sisarukset odottavat suuren koivun alla hämärää. Pihalla näkyy vanha kaivo.",
+      "prompt": "Suuri vaalea koivu, vanha hirsikaivo ja sisarukset odottamassa iltahämärää. Lämmin valo tuvan ikkunassa. Akvarelli ja ruskea muste paperille.",
+      "turns": [
+        {"id": "matka-4", "role": "narrator", "text": "Pitkän matkan jälkeen he tulivat talolle, jonka pihassa kasvoi suuri koivu. He jäivät odottamaan hämärää.", "audio": "matka-4.m4a"},
+        {"id": "pihalla-1", "role": "brother", "text": "Tuossa on tallin ovi, aivan kuin kotona. Muistatko, kuinka isä vei siitä hevosen?", "audio": "pihalla-1.m4a"},
+        {"id": "pihalla-2", "role": "sister", "text": "Kaivo on samalla paikalla. Mitä jos isä ja äiti eivät enää tuntisikaan meitä?", "audio": "pihalla-2.m4a"},
+        {"id": "pihalla-3", "role": "narrator", "text": "Hetken he seisoivat aivan hiljaa. Tuvan ikkunaan syttyi valo. Pihalla tuuli käänteli tuoreita koivunlehtiä.", "audio": "pihalla-3.m4a"}
       ]
     },
     {
