@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kuvakertomus · SkriptLab</title>
-  <link rel="stylesheet" href="kuvakertomus.css?v=2">
+  <link rel="stylesheet" href="kuvakertomus.css?v=3">
   <script defer src="config.js"></script>
   <script defer src="auth.js"></script>
   <script defer src="book-access.js?v=5"></script>
-  <script type="module" src="kuvakertomus.js?v=1"></script>
+  <script type="module" src="kuvakertomus.js?v=2"></script>
 </head>
 <body>
   <main>
@@ -29,15 +29,63 @@
         <label class="project-select">Kertomus
           <select id="books"></select>
         </label>
-        <div class="actions" aria-label="Työtilan näkymä">
-          <button id="show-reader" aria-pressed="true" type="button">Lue ja kuuntele</button>
-          <button id="show-editor" aria-pressed="false" type="button">Muokkaa</button>
+        <div class="actions" role="tablist" aria-label="Kuvakertomuksen työvaiheet" id="workspace-tabs">
+          <button id="show-manuscript" role="tab" aria-controls="manuscript" aria-selected="false" tabindex="-1" type="button">Käsikirjoitus</button>
+          <button id="show-editor" role="tab" aria-controls="editor" aria-selected="false" tabindex="-1" type="button">Muokkaa</button>
+          <button id="show-reader" role="tab" aria-controls="reader" aria-selected="true" type="button">Lue ja kuuntele</button>
         </div>
       </div>
 
-      <div id="reader" class="reader-layout">
-        <aside class="scene-menu" aria-label="Kirjan kohtaukset">
-          <h2>Kohtaukset</h2>
+      <section id="manuscript" role="tabpanel" aria-labelledby="show-manuscript" hidden>
+        <div class="manuscript-layout">
+          <div class="manuscript-card">
+            <div class="section-bar source-bar">
+              <h2>Käsikirjoituksen tuonti</h2>
+              <label class="file-button" for="import-manuscript">Avaa tiedosto</label>
+              <input class="file-input" id="import-manuscript" type="file" accept=".txt,.md,.docx,.pdf,.rtf,.odt,.html,.htm">
+            </div>
+            <p class="input-hint">TXT, Markdown, Word, PDF, RTF, ODT ja HTML. Word- ja PDF-tiedostot sekä muut asiakirjat puretaan tekstiksi SkriptLabin palvelimella.</p>
+            <details id="source-picker">
+              <summary>Tuo SkriptLabin käsikirjoituksesta</summary>
+              <div class="source-controls">
+                <button id="load-sources" type="button">Lataa käsikirjoituslista</button>
+                <div id="source-choice" hidden>
+                  <label for="source-project">Valitse käsikirjoitus</label>
+                  <select id="source-project"></select>
+                  <button id="import-source" type="button">Tuo teksti</button>
+                </div>
+              </div>
+            </details>
+            <label for="script">Käsikirjoituksen teksti</label>
+            <textarea id="script" maxlength="500000" rows="11" placeholder="Liitä käsikirjoitus tai kirjoita tarina tähän."></textarea>
+            <p class="input-hint" id="source-info"></p>
+            <details class="writing-format">
+              <summary>Otsikot ja puhujat</summary>
+              <p>Kirjoita otsikko omalle rivilleen muodossa <code># Kohtauksen nimi</code>. Merkitse puheenvuorot muodossa <code>Rooli: Vuoro</code>. Muut rivit tulkitaan kertojan tekstiksi.</p>
+            </details>
+          </div>
+          <div class="manuscript-card setup-card">
+            <h2>Sivumäärä</h2>
+            <label for="target-pages" class="sr-only">Sivumäärä</label>
+            <input id="target-pages" type="number" min="1" max="24" value="3" required aria-describedby="page-count-hint">
+            <p id="page-count-hint" class="input-hint">1–24 sivua. Kirjan kansi on oma näkymänsä.</p>
+            <div class="setup-option">
+              <h3>Muokkaa itse</h3>
+              <p>Jaa käsikirjoitus sivuille tai aloita tyhjistä sivuista.</p>
+              <button id="manual-pages" type="button">Luo sivut ja muokkaa</button>
+            </div>
+            <div class="setup-option" id="ai-option">
+              <h3>Luonnostele tekoälyllä</h3>
+              <p>Luo lukuversio, roolijako, kirjan esittely ja kuvitusohjeet. SkriptLabin tekstimalli käsittelee käsikirjoituksen.</p>
+              <button id="ai-pages" class="primary" type="button">Luo tekoälyluonnos</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div id="reader" role="tabpanel" aria-labelledby="show-reader" class="reader-layout">
+        <aside class="scene-menu" aria-label="Kirjan sivut">
+          <h2>Sivut</h2>
           <ol id="scene-menu"></ol>
         </aside>
         <section class="stage" aria-label="Lukunäkymä">
@@ -58,7 +106,7 @@
         </section>
       </div>
 
-      <section id="editor" hidden aria-label="Kertomuksen muokkaus">
+      <section id="editor" role="tabpanel" aria-labelledby="show-editor" hidden>
         <div class="editor-top actions">
           <p id="save-state">Muutokset tallentuvat tähän selaimeen.</p>
           <button id="export-book" type="button">Vie projekti</button>
@@ -70,19 +118,6 @@
           <div id="book-fields" class="panel-body form-grid"></div>
         </details>
         <details class="panel">
-          <summary>Tuo käsikirjoitus</summary>
-          <div class="panel-body">
-            <p>Merkitse kohtaus rivillä <code># Kohtauksen nimi</code> ja puheenvuoro muodossa <code>Rooli: Vuoro</code>. Muut rivit luetaan kertojan tekstinä.</p>
-            <label>Käsikirjoitus
-              <textarea id="script" maxlength="16000" rows="6" placeholder="# Metsän laidalla&#10;Kertoja: Lapset pysähtyivät kuuntelemaan.&#10;Sisar: Kuulitko sinäkin sen?"></textarea>
-            </label>
-            <div class="actions">
-              <button id="parse-script" type="button">Jaa kohtauksiksi</button>
-              <button id="adapt-script" type="button">Sovita tekoälyllä</button>
-            </div>
-          </div>
-        </details>
-        <details class="panel">
           <summary>Roolit ja äänet</summary>
           <div class="panel-body">
             <p>Gemini-luenta käyttää SkriptLabissa aktiivisen käsikirjoituksen kieliasetusta.</p>
@@ -92,8 +127,8 @@
         </details>
         <section class="scene-editor">
           <div class="section-bar">
-            <h2>Kohtaukset</h2>
-            <button id="add-scene" type="button">Lisää kohtaus</button>
+            <h2 id="page-editor-title">Sivut</h2>
+            <button id="add-scene" type="button">Lisää sivu</button>
           </div>
           <p>Jos muutat vuoron tekstiä tai roolia, lisää sille uusi luenta.</p>
           <div id="scenes"></div>

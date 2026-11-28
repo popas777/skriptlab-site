@@ -1,4 +1,7 @@
-import { limits, voices, id, newBook, newScene, newTurn, scriptToBook, parseBook, loadDemo, openBooks, packageBook, mediaFile } from './kuvakertomus-data.js?v=1';
+import {
+  limits, voices, id, newBook, newScene, newTurn, newManuscript, validPageCount, splitText,
+  manuscriptToPages, parseAiDraft, parseBook, loadDemo, openBooks, packageBook, mediaFile
+} from './kuvakertomus-data.js?v=2';
 import { decodeAudio, mixBook } from './kuvakertomus-audio.js?v=1';
 
 const $ = name => document.getElementById(name);
@@ -8,8 +11,12 @@ const api = window.SkriptLabBookAccess;
 const player = $('player');
 const token = auth.getToken();
 const demoKey = 'demo';
-let db, demo, book, user, selectionKey, saveTimer, mix, mixUrl, mixPromise;
-let page = -1, busy = false, editor = false, active = true;
+const demo = { title: 'Koivu ja tähti', roles: [], scenes: [] };
+const modes = ['manuscript', 'editor', 'reader'];
+let starter = newBook();
+let db, book, user, selectionKey, saveTimer, mix, mixUrl, mixPromise;
+let page = -1, busy = false, mode = 'reader', active = true;
+let pendingFocus;
 let openScenes = new Set();
 let editingUrls = new Set();
 let readingUrls = new Set();
@@ -52,7 +59,7 @@ function canUse(module) {
 }
 
 function busyControls(value) {
-  for (const control of document.querySelectorAll('#editor :is(button,input,select,textarea), #workspace button, #books, #new-book, #import-book')) {
+  for (const control of document.querySelectorAll('#workspace :is(button,input,select,textarea), #new-book, #import-book')) {
     if (value && !control.disabled) {
       control.disabled = true;
       control.dataset.waiting = '1';
@@ -77,6 +84,8 @@ async function run(label, work) {
     busy = false;
     busyControls(false);
     updateTransport();
+    pendingFocus?.focus();
+    pendingFocus = null;
   }
 }
 
@@ -102,6 +111,10 @@ async function refreshBooks() {
   for (const item of await db.all()) options.push(new Option(item.title || 'Nimetön kertomus', item.id));
   $('books').replaceChildren(...options);
   $('books').value = book === demo ? demoKey : book.id;
+}
+
+async function prepareDemo() {
+  if (!demo.scenes.length) Object.assign(demo, await loadDemo());
 }
 
 function removeUrls(urls) {
@@ -226,7 +239,7 @@ function navigate(index) {
 }
 
 function followTime(followPage) {
-  if (!mix || editor) return;
+  if (!mix || mode !== 'reader') return;
   const time = player.currentTime;
   // Gaps retain the last page while the spoken line itself stops highlighting.
   const track = mix.tracks.find(item => item.start <= time && time < item.end);
@@ -275,7 +288,7 @@ function listen(turnId) {
     const track = turnId ? result.tracks.find(track => track.turn === turnId)
       : scene && result.tracks.find(track => track.scene === scene.id);
     if (scene && !track) throw new Error('Tässä kohtauksessa ei vielä ole luentaa.');
-    if (!active || editor) { status(); return; }
+    if (!active || mode !== 'reader') { status(); return; }
     if (track && (!hadMix || turnId || player.ended)) player.currentTime = track.start;
     if (page < 0) player.currentTime = 0;
     await player.play();
@@ -297,43 +310,61 @@ $('prev-scene').onclick = () => navigate(page - 1);
 $('next-scene').onclick = () => navigate(page + 1);
 $('play').onclick = () => listen();
 
-async function selectBook(value, edit = false, focus = false) {
+async function selectBook(value, nextMode = 'reader', focus = false) {
+  if (value === demo && nextMode === 'reader') await prepareDemo();
   resetMix();
   book = value;
   visualProject = null;
   page = -1;
   openScenes = new Set();
-  $('script').value = '';
   localStorage.setItem(selectionKey, value === demo ? demoKey : value.id);
   await refreshBooks();
-  setMode(edit);
-  if (focus) $(edit ? 'show-editor' : 'show-reader').focus();
+  setMode(nextMode);
+  if (focus && busy) pendingFocus = $('show-' + nextMode);
+  else if (focus) $('show-' + nextMode).focus();
 }
 
-function setMode(wantsEditor) {
-  editor = wantsEditor;
+function setMode(nextMode) {
+  mode = nextMode;
   pauseAudio();
-  $('reader').hidden = editor;
-  $('editor').hidden = !editor;
-  $('show-reader').setAttribute('aria-pressed', String(!editor));
-  $('show-editor').setAttribute('aria-pressed', String(editor));
-  $('show-editor').textContent = book === demo ? 'Muokkaa kopiota' : 'Muokkaa';
-  if (editor) renderEditor();
-  else {
-    removeUrls(editingUrls);
-    paintReader();
+  for (const name of modes) {
+    const selected = name === mode;
+    $(name).hidden = !selected;
+    $('show-' + name).setAttribute('aria-selected', String(selected));
+    $('show-' + name).tabIndex = selected ? 0 : -1;
   }
+  localStorage.setItem(selectionKey + ':tab', mode);
+  $('show-editor').textContent = book === demo ? 'Muokkaa kopiota' : 'Muokkaa';
+  if (mode === 'editor') renderEditor();
+  else removeUrls(editingUrls);
+  if (mode === 'reader') paintReader();
+  if (mode === 'manuscript') renderManuscript();
   status();
 }
 
-$('show-reader').onclick = () => setMode(false);
+$('workspace-tabs').addEventListener('keydown', event => {
+  const index = modes.indexOf(event.target.id.replace(/^show-/, ''));
+  const targets = { ArrowLeft: (index + 2) % modes.length, ArrowRight: (index + 1) % modes.length, Home: 0, End: modes.length - 1 };
+  if (index < 0 || !Object.hasOwn(targets, event.key)) return;
+  event.preventDefault();
+  $('show-' + modes[targets[event.key]]).focus();
+});
+$('show-manuscript').onclick = () => setMode('manuscript');
+$('show-reader').onclick = () => {
+  if (book !== demo || demo.scenes.length) { setMode('reader'); return; }
+  run('Ladataan demoa…', async () => {
+    await prepareDemo();
+    setMode('reader');
+  });
+};
 $('show-editor').onclick = () => {
-  if (book !== demo) { setMode(true); return; }
+  if (book !== demo) { setMode('editor'); return; }
   run('Kopioidaan demo…', async () => {
+    await prepareDemo();
     const copy = parseBook(demo);
     copy.title += ' – kopio';
     await db.put(copy);
-    await selectBook(copy, true, true);
+    await selectBook(copy, 'editor', true);
   });
 };
 $('books').onchange = () => {
@@ -348,8 +379,7 @@ $('new-book').onclick = () => run('Luodaan kertomus…', async () => {
   await save();
   const draft = newBook();
   await db.put(draft);
-  await selectBook(draft, true, true);
-  $('book-fields').querySelector('input')?.focus();
+  await selectBook(draft, 'manuscript', true);
 });
 $('import-book').onchange = () => {
   const file = $('import-book').files[0];
@@ -360,7 +390,7 @@ $('import-book').onchange = () => {
     const imported = parseBook(JSON.parse(await file.text()));
     await save();
     await db.put(imported);
-    await selectBook(imported, true, true);
+    await selectBook(imported, 'editor', true);
     status('Projekti tuotu.');
   });
 };
@@ -369,7 +399,7 @@ $('delete-book').onclick = () => {
   run('Poistetaan projektia…', async () => {
     clearTimeout(saveTimer);
     await db.delete(book.id);
-    await selectBook(demo, false, true);
+    await selectBook(demo, 'reader', true);
     status('Projekti poistettu.');
   });
 };
@@ -464,8 +494,8 @@ function assetField(label, object, key, kind, { onReplace, generate, detail } = 
 }
 
 const currentProjectId = () => {
-  const value = Number(localStorage.getItem('skriptlab_active_project_id'));
-  if (!Number.isSafeInteger(value) || value <= 0) throw new Error('Valitse ensin käsikirjoitus SkriptLabin Tekstini-näkymässä.');
+  const value = Number(book.manuscript?.projectId || localStorage.getItem('skriptlab_active_project_id'));
+  if (!Number.isSafeInteger(value) || value <= 0) throw new Error('Tuo SkriptLabin käsikirjoitus tai valitse yksi Tekstini-näkymässä.');
   return value;
 };
 
@@ -703,6 +733,7 @@ function renderScene(scene, index) {
     if (!confirm(`Poistetaanko kohtaus ”${scene.title}” ja sen media?`)) return;
     editStructure(() => {
       book.scenes.splice(index, 1);
+      book.targetPages = book.scenes.length;
       openScenes.delete(scene.id);
       page = -1;
     });
@@ -742,58 +773,243 @@ function renderEditor() {
   renderRoles();
   $('scenes').replaceChildren(...book.scenes.map(renderScene));
   $('add-scene').disabled = book.scenes.length >= limits.scenes;
-  $('adapt-script').hidden = !canUse('write_edit');
+  $('page-editor-title').textContent = `Sivut (${book.scenes.length})`;
   updateTransport();
 }
 
 $('add-scene').onclick = () => editStructure(() => {
-  const scene = newScene(`Kohtaus ${book.scenes.length + 1}`, [newTurn(book.roles[0].id)]);
+  const scene = newScene(`Sivu ${book.scenes.length + 1}`, [newTurn(book.roles[0].id)]);
   openScenes.add(scene.id);
   book.scenes.push(scene);
+  book.targetPages = book.scenes.length;
 });
 
-function replaceScript(draft) {
-  editStructure(() => {
-    book.scenes = draft.scenes;
-    book.roles = draft.roles;
-    page = -1;
-    openScenes = new Set([book.scenes[0].id]);
-  });
+function setupBook() {
+  const draft = book === demo ? starter : book;
+  draft.manuscript ??= newManuscript();
+  draft.targetPages ??= draft.scenes.length;
+  return draft;
 }
 
-function canReplaceScript() {
-  return !book.scenes.some(scene => scene.image || scene.turns.some(turn => turn.text.trim() || turn.audio))
-    || confirm('Korvataanko tämän kertomuksen kohtaukset, roolit ja kohtausmedia?');
+function editManuscript() {
+  if (book === demo) {
+    resetMix();
+    page = -1;
+    book = starter;
+    starter = newBook();
+    localStorage.setItem(selectionKey, book.id);
+    $('books').add(new Option(book.title, book.id, false, true));
+    $('show-editor').textContent = 'Muokkaa';
+  }
+  return setupBook();
 }
-$('parse-script').onclick = () => {
-  if (!canReplaceScript()) return;
-  run('Jaetaan teksti kohtauksiin…', async () => {
-    const draft = scriptToBook($('script').value);
-    replaceScript(draft);
+
+function updateManuscriptInfo() {
+  const { manuscript } = setupBook();
+  const count = manuscript.text.length;
+  $('source-info').textContent = [manuscript.filename, count ? count.toLocaleString('fi-FI') + ' merkkiä' : ''].filter(Boolean).join(' · ');
+  $('ai-pages').disabled = !manuscript.text.trim();
+}
+
+function renderManuscript() {
+  const { manuscript, targetPages } = setupBook();
+  $('script').value = manuscript.text;
+  $('target-pages').value = String(targetPages);
+  $('ai-option').hidden = !canUse('write_edit');
+  updateManuscriptInfo();
+}
+
+$('script').oninput = () => {
+  editManuscript().manuscript.text = $('script').value;
+  changed();
+  updateManuscriptInfo();
+};
+
+$('target-pages').oninput = () => {
+  const count = $('target-pages').valueAsNumber;
+  if (!validPageCount(count)) return;
+  editManuscript().targetPages = count;
+  changed();
+};
+
+async function acceptManuscript(text, source = {}) {
+  if (typeof text !== 'string' || !text.trim()) throw new Error('Käsikirjoituksesta ei löytynyt tekstiä.');
+  if (text.length > limits.manuscript) {
+    throw new Error('Käsikirjoituksen enimmäispituus on 500 000 merkkiä. Tuo lyhyempi katkelma.');
+  }
+  const manuscript = {
+    ...newManuscript(), text, filename: String(source.filename || '').slice(0, 255),
+    title: String(source.title || '').slice(0, 160), author: String(source.author || '').slice(0, 120)
+  };
+  if (Number.isSafeInteger(source.projectId) && source.projectId > 0) manuscript.projectId = source.projectId;
+  if (book === demo) {
+    const draft = { ...starter, manuscript };
+    await db.put(draft);
+    starter = newBook();
+    await selectBook(draft, 'manuscript');
+  } else {
     await save();
-    status(`${draft.scenes.length} kohtausta tuotu. Tarkista vuorot ja lisää niihin luenta.`);
+    const updated = { ...book, manuscript };
+    await db.put(updated);
+    book = updated;
+    visualProject = null;
+    renderManuscript();
+  }
+  status('Käsikirjoitus tuotu.');
+}
+
+$('import-manuscript').onchange = () => {
+  const file = $('import-manuscript').files[0];
+  $('import-manuscript').value = '';
+  if (!file) return;
+  if (setupBook().manuscript.text.trim() && !confirm('Korvataanko nykyinen käsikirjoitusteksti tiedoston tekstillä?')) return;
+  run('Luetaan käsikirjoitusta…', async () => {
+    if (/\.(txt|md)$/iu.test(file.name)) {
+      if (file.size > limits.manuscript * 4) throw new Error('Tiedosto on liian suuri tähän työtilaan.');
+      const bytes = await file.arrayBuffer();
+      let text;
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+      catch { text = new TextDecoder('windows-1252').decode(bytes); }
+      await acceptManuscript(text, { filename: file.name, title: file.name.replace(/\.[^.]+$/u, '') });
+      return;
+    }
+    const form = new FormData();
+    form.append('file', file);
+    const result = await request('/import/text', { method: 'POST', body: form });
+    await acceptManuscript(result.text, { filename: result.filename || file.name, title: result.title });
   });
 };
-$('adapt-script').onclick = () => {
-  if (!canReplaceScript()) return;
-  run('Sovitetaan käsikirjoitusta…', async () => {
-    const text = $('script').value.trim();
-    if (!text) throw new Error('Lisää ensin teksti tai kertomuksen idea.');
+
+$('load-sources').onclick = () => run('Ladataan käsikirjoitukset…', async () => {
+  const projects = await request('/projects?summary=true');
+  if (!projects.length) throw new Error('SkriptLabista ei löytynyt käsikirjoituksia.');
+  const options = projects.map(project => new Option(project.title || 'Nimetön käsikirjoitus', project.id));
+  $('source-project').replaceChildren(...options);
+  const preferred = String(setupBook().manuscript.projectId || localStorage.getItem('skriptlab_active_project_id') || '');
+  if (options.some(option => option.value === preferred)) $('source-project').value = preferred;
+  $('source-choice').hidden = false;
+  status();
+});
+
+$('import-source').onclick = () => {
+  const selected = Number($('source-project').value);
+  if (!Number.isSafeInteger(selected) || selected <= 0) return;
+  if (setupBook().manuscript.text.trim() && !confirm('Korvataanko nykyinen käsikirjoitusteksti valitulla käsikirjoituksella?')) return;
+  run('Tuodaan käsikirjoitusta…', async () => {
+    const project = await request('/projects/' + selected);
+    const text = (project.chapters || []).filter(chapter => chapter.paragraphs?.some(paragraph => paragraph.trim())).map(chapter => {
+      const heading = (chapter.toc_title || chapter.title || '').replace(/\s+/gu, ' ').trim();
+      return [heading ? '# ' + heading : '', ...chapter.paragraphs].filter(Boolean).join('\n\n');
+    }).join('\n\n');
+    await acceptManuscript(text, {
+      filename: project.title, title: project.title,
+      author: project.author === 'Tuntematon' ? '' : project.author, projectId: selected
+    });
+  });
+};
+
+function requestedPages() {
+  const count = $('target-pages').valueAsNumber;
+  if (!validPageCount(count)) throw new Error('Anna kokonaislukuna 1–24 sivua.');
+  return count;
+}
+
+function canReplacePages() {
+  return book === demo || !book.scenes.some(scene => scene.image || scene.prompt || scene.caption
+    || scene.turns.some(turn => turn.text.trim() || turn.audio))
+    || confirm('Korvataanko nykyiset sivut, roolit ja sivuille liitetty media?');
+}
+
+async function applyDraft(draft) {
+  await save();
+  const destination = setupBook();
+  const { manuscript } = destination;
+  const next = {
+    ...destination, roles: draft.roles, scenes: draft.scenes, targetPages: draft.targetPages,
+    author: destination.author || manuscript.author,
+    description: destination.description || draft.description,
+    coverPrompt: destination.coverPrompt || draft.coverPrompt,
+    referencePrompt: destination.referencePrompt || draft.referencePrompt
+  };
+  if (!destination.title.trim() || destination.title === 'Uusi kuvakertomus') {
+    next.title = manuscript.title || draft.title;
+  }
+  await db.put(next);
+  if (book === demo) starter = newBook();
+  await selectBook(next, 'editor', true);
+  openScenes.add(next.scenes[0].id);
+  renderEditor();
+}
+
+$('manual-pages').onclick = () => {
+  if (!canReplacePages()) return;
+  run('Jaetaan käsikirjoitusta sivuille…', async () => {
+    const count = requestedPages();
+    await applyDraft(manuscriptToPages(setupBook().manuscript.text, count));
+    status(count === 1 ? 'Yksi sivu valmis muokattavaksi.' : `${count} sivua valmiina muokattavaksi.`);
+  });
+};
+
+async function aiPageDraft(manuscript, count) {
+  const usage = await request('/usage/me');
+  const action = api.getSnapshot()?.actions?.['text.improve'];
+  const actionLimit = action?.max_input_chars || (user.access_plan_key === 'writer_basic' ? 5000 : Infinity);
+  const inputLimit = Math.min(14000, actionLimit, usage.max_short_ai_chars || 14000);
+  if (inputLimit < 400) throw new Error('Tilin tekstimallin merkkiraja on liian pieni sivuluonnokselle.');
+  const accountRemaining = Number.isInteger(usage.monthly_short_ai_limit) && Number.isInteger(usage.monthly_short_ai_used)
+    ? usage.monthly_short_ai_limit - usage.monthly_short_ai_used : Infinity;
+  const activeId = Number(localStorage.getItem('skriptlab_active_project_id'));
+  const projectId = manuscript.projectId || activeId;
+  const bookRemaining = projectId === activeId && Number.isInteger(action?.remaining) ? action.remaining : Infinity;
+  let remaining = Math.min(accountRemaining, bookRemaining);
+  const edit = async (text, prompt, maxTokens) => {
+    if (remaining <= 0) throw new Error('Tekstimallin käyttökerrat ovat täynnä.');
     const result = await request('/edit', {
-      method: 'POST',
-      body: {
-        text, purpose: 'write_edit', temperature: 0.35, max_output_tokens: 4500,
-        prompt: 'Sovita annettu aineisto lyhyeksi kuunneltavaksi kertomukseksi samalla kielellä. Pidä tapahtumat, sävy ja henkilöt uskollisina aineistolle. Palauta pelkkä käsikirjoitus, 3–8 kohtausta. Merkitse kohtaukset omille riveille muodossa ”# Kohtauksen nimi”. Merkitse jokainen puhe- tai kertojavuoro omalle riville muodossa ”Rooli: Teksti”. Älä käytä luettelomerkkejä, koodiaitoja tai selostusta muotoilusta. Käytä kullekin roolille samaa nimeä kaikkialla. Pidä jokainen vuoro alle 680 merkissä.'
+      method: 'POST', body: {
+        text, prompt, purpose: 'write_edit', temperature: 0.28, max_output_tokens: maxTokens,
+        ...(Number.isSafeInteger(projectId) && projectId > 0 ? { project_id: projectId } : {})
       }
     });
-    if (typeof result.edited_text !== 'string' || !/^#\s+.+$/m.test(result.edited_text)) {
-      throw new Error('Sovituksen rakenne ei vastannut käsikirjoitusmuotoa. Nykyiset kohtaukset säilyivät.');
+    remaining--;
+    if (typeof result.edited_text !== 'string' || !result.edited_text.trim()) throw new Error('Tekstimalli palautti tyhjän vastauksen.');
+    return result.edited_text.trim();
+  };
+
+  let source = manuscript.text.trim();
+  while (source.length > inputLimit) {
+    const parts = splitText(source, inputLimit);
+    if (parts.length + 1 > remaining) {
+      throw new Error('Käsikirjoituksen sovitus vaatisi enemmän tekstimallin käyttökertoja kuin tilillä on jäljellä.');
     }
-    const draft = scriptToBook(result.edited_text);
-    replaceScript(draft);
-    $('script').value = result.edited_text;
+    const target = Math.min(1100, Math.max(160, Math.floor(inputLimit * 0.76 / parts.length)));
+    const summaries = [];
+    for (const [index, part] of parts.entries()) {
+      status(`Jäsennetään käsikirjoitusta · osa ${index + 1}/${parts.length}`);
+      summaries.push(await edit(part, `Tiivistä tämä käsikirjoituksen osa samalla kielellä noin ${target} merkkiin. Säilytä tapahtumajärjestys, olennaiset roolit, paikat ja seuraaviin osiin vaikuttavat yksityiskohdat. Palauta pelkkä tiivistelmä.`, Math.ceil(target / 2) + 120));
+    }
+    const compressed = summaries.join('\n\n');
+    if (compressed.length >= source.length) throw new Error('Tekstimalli ei pystynyt tiivistämään käsikirjoitusta sivuluonnokseen.');
+    source = compressed;
+  }
+  status(`Luodaan ${count} sivun tekoälyluonnosta…`);
+  return parseAiDraft(await edit(source, [
+    `Tee täsmälleen ${count} sivun kuvitettu ja kuunneltava lukuversio käsikirjoituksen kielellä. Kansi on erillinen. Säilytä tapahtumien järjestys ja henkilöhahmot. Tiivistä sivumäärän mukaan. Älä keksi uusia käänteitä.`,
+    'Palauta pelkkä JSON-olio. Avaimet ovat title, description, coverPrompt, referencePrompt, roles ja pages.',
+    'Kirjoita esittely tekstiin description. Kuvaa kansikuva kentässä coverPrompt ja hahmojen yhteinen visuaalinen viite kentässä referencePrompt. Kuvissa ei ole tekstiä.',
+    `Roolit ovat olioita {"name":"Kertoja","voice":"Charon"}. Anna samalle roolille sama nimi aina. Käytä eri rooleille eri ääniä tästä luettelosta: ${voices.join(', ')}.`,
+    'Jokainen sivu sisältää kentät title, caption, illustrationPrompt ja turns. Anna kuvalle kuvateksti ja konkreettinen kuvaus. Turns sisältää 1–4 lyhyttä oliota muodossa {"role":"Kertoja","text":"Luettava vuoro"}. Käytä roolin tarkkaa nimeä. Pidä yksittäinen vuoro alle 300 merkissä.'
+  ].join('\n'), Math.min(9500, 1800 + 320 * count)), count);
+}
+
+$('ai-pages').onclick = () => {
+  if (!canReplacePages()) return;
+  run('Valmistellaan tekoälyluonnosta…', async () => {
+    const count = requestedPages();
+    const { manuscript } = setupBook();
+    if (!manuscript.text.trim()) throw new Error('Lisää ensin käsikirjoitusteksti.');
     await save();
-    status('Sovitus valmis tarkistettavaksi. Voit muokata tekstiä, rooleja ja kohtauksia.');
+    await applyDraft(await aiPageDraft(manuscript, count));
+    status(`${count} sivun luonnos valmis. Tarkista tiedot ja sivut muokkausnäkymässä.`);
   });
 };
 
@@ -822,10 +1038,13 @@ async function init() {
     user = await request('/auth/me');
     if (!canUse('audio')) throw new Error('Kuvakertomus edellyttää Audiotuotannon käyttöoikeutta.');
     selectionKey = 'skriptlab-kuvakertomus-active:' + user.id;
-    [db, demo] = await Promise.all([openBooks(user.id), loadDemo()]);
+    db = await openBooks(user.id);
     const current = localStorage.getItem(selectionKey);
     const saved = current && current !== demoKey ? (await db.all()).find(item => item.id === current) : null;
-    await selectBook(saved || demo);
+    const lastTab = localStorage.getItem(selectionKey + ':tab');
+    const initialMode = modes.includes(lastTab) && (lastTab !== 'editor' || saved) ? lastTab
+      : (saved || current === demoKey ? 'reader' : 'manuscript');
+    await selectBook(saved || demo, initialMode);
     $('loading').hidden = true;
     $('workspace').hidden = false;
   } catch (error) {
