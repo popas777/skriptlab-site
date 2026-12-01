@@ -807,7 +807,7 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
     const biographyViews = new Set(['view-kirjani', 'view-kehityseditointi', 'view-kirjoita-editoi', 'view-minun-aaneni', 'view-mobiilieditori', 'view-ai-tyonkulku', 'view-viimeistely', 'view-korjaukset', 'view-elamakerta', 'view-oikoluku', 'view-kuvitus', 'view-notebooklm', 'view-oheisaineistot', 'view-taitto', 'view-tuotetiedot', 'view-markkinointi', 'view-audio', 'view-video', 'view-3d-studio', 'view-julkaisupaketti', 'view-julkaise']);
     const basicHiddenViews = new Set(['view-skill', 'view-notebooklm']);
     const basicCoreViews = new Set([
-        'view-kirjani', 'view-analyysi', 'view-ai-tunnistin', 'view-kehityseditointi',
+        'view-kirjani', 'view-analyysi', 'view-ai-tunnistin', 'view-ai-haivytin', 'view-kehityseditointi',
         'view-kirjoita-editoi', 'view-minun-aaneni', 'view-mobiilieditori', 'view-oikoluku',
         'view-kaannoksen-viimeistely', 'view-kuvitus',
         'view-taitto', 'view-tuotetiedot', 'view-julkaisupaketti',
@@ -819,7 +819,7 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
         ai_detector: ['view-ai-tunnistin'],
         skill: ['view-skill'],
         development_editing: ['view-kehityseditointi'],
-        write_edit: ['view-kirjoita-editoi', 'view-minun-aaneni'],
+        write_edit: ['view-kirjoita-editoi', 'view-minun-aaneni', 'view-ai-haivytin'],
         write: ['view-mobiilieditori'],
         editing: ['view-mobiilieditori'],
         proofread: ['view-oikoluku'],
@@ -5422,6 +5422,10 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
         views.forEach(v => v.classList.add('hidden'));
         const targetView = document.getElementById(viewId);
         if(targetView) targetView.classList.remove('hidden');
+        if (viewId === 'view-ai-haivytin') {
+            const frame = targetView.querySelector('iframe');
+            if (!frame.hasAttribute('src')) frame.src = frame.dataset.src;
+        }
         appWrapper.scrollTop = 0;
         const mainContent = document.querySelector('.main-content');
         if (mainContent) mainContent.scrollTop = 0;
@@ -5585,7 +5589,7 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
             applyShowcaseTerminology(document.getElementById(nextViewId));
         });
     });
-    const linkedView = { '#elamakerta': 'view-elamakerta', '#minun-aaneni': 'view-minun-aaneni', '#kirjasuositukset': 'view-kirjasuositukset', '#kuvakertomus': 'view-kuvakertomus' }[window.location.hash];
+    const linkedView = { '#elamakerta': 'view-elamakerta', '#minun-aaneni': 'view-minun-aaneni', '#kirjasuositukset': 'view-kirjasuositukset', '#kuvakertomus': 'view-kuvakertomus', '#ai-haivytin': 'view-ai-haivytin' }[window.location.hash];
     openModule(linkedView || currentViewId);
     
     // Alistetaan globaaliksi, jotta onclickit HTML:ssä toimivat

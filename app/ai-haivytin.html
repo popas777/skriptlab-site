@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-häivytin · SkriptLab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="book-access.css?v=2">
+  <link rel="stylesheet" href="ai-haivytin.css?v=1">
+  <script defer src="config.js?v=1"></script>
+  <script defer src="auth.js?v=5"></script>
+  <script defer src="book-access.js?v=5"></script>
+  <script defer src="text-model-settings.js?v=1"></script>
+  <script defer src="ai-haivytin-core.js?v=1"></script>
+  <script defer src="ai-haivytin.js?v=1"></script>
+</head>
+<body>
+  <main>
+    <header><h1>AI-häivytin</h1><p>Vaihtele tekstin rytmiä ja pura toistuvia rakenteita. Vertaa muokkausta alkuperäiseen ja lataa oma versiosi.</p></header>
+    <div class="workspace">
+      <section class="card source">
+        <h2>Aineisto</h2>
+        <fieldset id="source-choice" class="switch"><legend class="sr">Valitse aineisto</legend>
+          <label><input type="radio" name="scope" value="sample" checked>Tekstikatkelma</label>
+          <label><input type="radio" name="scope" value="book">Koko teos</label>
+        </fieldset>
+        <div id="sample-pane">
+          <label for="draft">Alkuperäinen teksti</label>
+          <textarea id="draft" rows="8" placeholder="Liitä muokattava teksti tähän…"></textarea>
+        </div>
+        <div id="book-pane" hidden>
+          <p id="book-name">Valitse SkriptLabissa avoinna oleva käsikirjoitus tai tuo teos tekstitiedostona.</p>
+          <div class="buttons"><button id="load-book" type="button">Lue avoin käsikirjoitus</button>
+            <label class="file-button">Tuo TXT-tiedosto<input id="file" type="file" accept=".txt,text/plain"></label></div>
+        </div>
+        <p id="plan" class="meta">0 sanaa</p>
+      </section>
+      <section class="card settings">
+        <h2>Muokkaus</h2>
+        <label for="model">Kielimalli</label><select id="model" disabled><option>Ladataan malleja…</option></select>
+        <label for="alternate">Vuorottele toisella mallilla</label><select id="alternate" disabled><option value="">Käytä yhtä mallia</option></select>
+        <button id="model-retry" type="button" hidden>Hae mallit uudelleen</button>
+        <label for="note">Oma tyyliohje <span>(valinnainen)</span></label>
+        <input id="note" type="text" maxlength="500" placeholder="Esim. säilytä kertojan vähäeleinen ääni">
+        <p class="meta">Kukin jakso lähetetään sille valitulle mallille ja käyttää yhden tekstinmuokkauskerran. Pidä sivu auki käsittelyn ajan.</p>
+        <div class="buttons"><button id="start" type="button" class="primary" disabled>Aloita muokkaus</button>
+          <button id="pause" type="button" hidden>Keskeytä jakson jälkeen</button><button id="reset" type="button" hidden>Uusi käsittely</button></div>
+      </section>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+    <progress id="progress" aria-label="Muokatut jaksot" hidden></progress>
+    <section id="review" class="card" hidden aria-labelledby="review-title">
+      <div class="heading"><h2 id="review-title">Muokkausten vertailu</h2><button id="download" type="button">Lataa TXT</button></div>
+      <label for="passage">Tarkasteltava jakso</label><select id="passage"></select>
+      <p class="meta" id="used-model"></p>
+      <div class="comparison"><div><h3>Alkuperäinen</h3><div class="prose" id="original"></div></div>
+        <div><h3>Muokattu</h3><div class="prose" id="edited"></div></div></div>
+    </section>
+    <section class="card" id="findings" aria-labelledby="findings-title">
+      <h2 id="findings-title">AI-tunnistimen havainnot</h2>
+      <p class="meta">Vähintään 1 000 sanan suomenkielisestä aineistosta näet tunnistimen arvion ennen muokkausta ja sen jälkeen. Lyhyissä katkelmissa malli tarkastelee rytmiä ja sanavalintoja suoraan.</p>
+      <div id="reports"></div>
+    </section>
+  </main>
+</body>
+</html>
