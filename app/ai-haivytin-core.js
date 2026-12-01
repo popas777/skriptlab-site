@@ -58,6 +58,121 @@
     return parts;
   }
 
+  // Match copied highlights against the original chapter, keeping its offsets
+  // even when a report wrapped a line or collapsed several spaces.
+  function planExcerpts(chapters, excerptText, rotate, limit) {
+    const excerpts = [...new Set(excerptText.trim().split(/\r?\n[\t ]*\r?\n/u)
+      .map(s => s.trim().replace(/\s+/gu, ' ')).filter(Boolean))];
+    if (!excerpts.length) throw new Error('Liitä raportista vähintään yksi tekstikohta.');
+    const ranges = [];
+    for (const [index, excerpt] of excerpts.entries()) {
+      const escaped = excerpt.split(' ').map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      const pattern = new RegExp(escaped.join('\\s+'), 'gu');
+      let found = null;
+      for (const [chapterIndex, chapter] of chapters.entries()) {
+        pattern.lastIndex = 0;
+        let match;
+        while ((match = pattern.exec(chapter.text))) {
+          if (found) throw new Error('Ote ' + (index + 1) + ' löytyy useasta kohdasta. Pidennä otetta, jotta sijainti on yksiselitteinen.');
+          found = { chapterIndex, start: match.index, end: pattern.lastIndex };
+          // Include overlapping occurrences. Advance by a full Unicode code point.
+          pattern.lastIndex = match.index + (match[0].codePointAt(0) > 0xffff ? 2 : 1);
+        }
+      }
+      if (!found) throw new Error('Otetta ' + (index + 1) + ' ei löytynyt. Kopioi sen sanamuoto ja välimerkit alkutekstistä.');
+      ranges.push(found);
+    }
+    ranges.sort((a, b) => a.chapterIndex - b.chapterIndex || a.start - b.start);
+    const merged = [];
+    for (const range of ranges) {
+      const previous = merged.at(-1);
+      if (previous?.chapterIndex === range.chapterIndex && range.start < previous.end) {
+        previous.end = Math.max(previous.end, range.end);
+      } else merged.push(range);
+    }
+    const selected = merged.map(r => ({ text: chapters[r.chapterIndex].text.slice(r.start, r.end) }));
+    return planChapters(selected, rotate, limit).map(part => {
+      const range = merged[part.chapterIndex];
+      return { ...part, excerptIndex: part.chapterIndex, chapterIndex: range.chapterIndex,
+        start: part.start + range.start, end: part.end + range.start };
+    });
+  }
+
+  const traits = {
+    phrases: { label: 'Johdanto- ja yhteenvetofraasit', instruction: 'Vie lukija suoraan asiaan, kun johdanto tai yhteenveto toistaa virkkeen tehtävän. Säilytä tarpeelliset siirtymät.' },
+    repeats: { label: 'Toistuvat sanajonot', instruction: 'Tarkastele useassa virkkeessä toistuvia sanajonoja. Jos ilmaus on maneeri, muotoile ajatus tilanteen ja kertojan mukaan. Säilytä vakiintuneet nimitykset ja tarkoitukselliset kertosäkeet.' },
+    openings: { label: 'Toistuvat virkkeenalut', instruction: 'Tarkista toistuvalla sanaparilla alkavat virkkeet. Vaihtele tarpeen mukaan näkökulman painopistettä tai sanajärjestystä.' },
+    rhythm: { label: 'Tasapituiset virkejonot', instruction: 'Jäsennä peräkkäisiä samanpituisia virkkeitä ajatuksen ja lukutaukojen mukaan. Säilytä tarkoituksellinen poljento.' }
+  };
+  // Editorial examples, not corpus frequencies or vendor model features.
+  const formula = /(?<![\p{L}\p{M}])(?:on (?:tärkeää|syytä) (?:huomata|muistaa)|kannattaa (?:pitää mielessä|huomata)|kuten (?:edellä|aiemmin) (?:mainittiin|todettiin)|kaiken kaikkiaan|yhteenvetona (?:voidaan|voi) (?:sanoa|todeta)|it is (?:important to note|worth noting)|in conclusion|it is worth mentioning)(?![\p{L}\p{M}])/giu;
+  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('fi', { granularity: 'sentence' }) : null;
+
+  function styleSignals(text) {
+    const result = Object.fromEntries(Object.keys(traits).map(key => [key, { count: 0, examples: [] }]));
+    function record(key, count, example) {
+      const item = result[key];
+      item.count += count;
+      if (item.examples.length < 2 && !item.examples.includes(example)) item.examples.push(example);
+    }
+    for (const match of text.matchAll(formula)) record('phrases', 1, match[0]);
+    const openings = new Map(), phrases = new Map();
+    let wordOffset = 0;
+    for (const paragraph of text.split(/\r?\n\s*\r?\n/u)) {
+      const sentences = segmenter ? [...segmenter.segment(paragraph)].map(s => s.segment)
+        : paragraph.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/gu) || [];
+      let lengths = [];
+      function flushRhythm() {
+        if (lengths.length >= 4) record('rhythm', 1, lengths.slice(0, 6).join(' / ') + ' sanaa' + (lengths.length > 6 ? '…' : ''));
+        lengths = [];
+      }
+      for (const sentence of sentences) {
+        const words = sentence.match(/[\p{L}\p{M}]+(?:[-’'][\p{L}\p{M}]+)*/gu) || [];
+        if (words.length < 4 || !/[.!?…][”’»"')\]]*\s*$/u.test(sentence)) { flushRhythm(); continue; }
+        const seenHere = new Set();
+        for (let i = 0; i <= words.length - 4; i++) {
+          const phrase = words.slice(i, i + 4).join(' ');
+          const key = phrase.toLocaleLowerCase('fi');
+          if (seenHere.has(key)) continue;
+          seenHere.add(key);
+          if (!phrases.has(key)) phrases.set(key, { text: phrase, starts: [] });
+          phrases.get(key).starts.push(wordOffset + i);
+        }
+        wordOffset += words.length;
+        const opening = words.slice(0, 2).join(' ');
+        const key = opening.toLocaleLowerCase('fi');
+        const info = openings.get(key) || { text: opening, count: 0 };
+        info.count++;
+        openings.set(key, info);
+        if (lengths.length && Math.max(...lengths, words.length) - Math.min(...lengths, words.length) > 2) {
+          // A new sequence can begin in the tail of a shorter, unreported run.
+          const tail = lengths.length < 4 ? lengths : [];
+          flushRhythm();
+          for (let i = tail.length - 1; i >= 0; i--) {
+            if (Math.max(...lengths, words.length, tail[i]) - Math.min(...lengths, words.length, tail[i]) > 2) break;
+            lengths.unshift(tail[i]);
+          }
+        }
+        lengths.push(words.length);
+      }
+      flushRhythm();
+    }
+    for (const info of openings.values()) {
+      if (info.count >= 3) record('openings', info.count, info.text + '… (' + info.count + ' kertaa)');
+    }
+    // Overlapping windows of the same refrain should not inflate the tally.
+    const usedWords = new Set();
+    const recurring = [...phrases.values()].filter(p => p.starts.length >= 3).sort((a, b) => b.starts.length - a.starts.length);
+    for (const phrase of recurring) {
+      const positions = phrase.starts.map(start => [start, start + 1, start + 2, start + 3])
+        .filter(indices => indices.every(index => !usedWords.has(index)));
+      if (positions.length < 3) continue;
+      for (const indices of positions) for (const index of indices) usedWords.add(index);
+      record('repeats', 1, phrase.text + ' (' + positions.length + ' virkkeessä)');
+    }
+    return result;
+  }
+
   function assessmentGroups(parts) {
     const groups = [];
     let group = { parts: [], words: 0, bytes: 0 };
@@ -104,5 +219,5 @@
     const marked = report.sections.filter(s => ['sana', 'lause', 'teksti'].includes(s.level));
     return marked.reduce((sum, s) => sum + s.end - s.start + 1, 0) / report.words;
   }
-  return { wordCount, planChapters, assessmentGroups, exportText, markedShare };
+  return { wordCount, planChapters, planExcerpts, traits, styleSignals, assessmentGroups, exportText, markedShare };
 });

@@ -51,4 +51,17 @@ progress { width: 100%; accent-color: var(--accent); }
 details { border-top: 1px solid var(--line); padding: .75rem 0; margin-top: .6rem; }
 summary { cursor: pointer; font-weight: 600; }
 .sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+.choice, #focus-choices label { display: flex; gap: .55rem; align-items: baseline; font-weight: 500; cursor: pointer; }
+.choice, #target-pane, #preview, #focus-choices, #traits { margin-top: 1rem; }
+.choice input, #focus-choices input { accent-color: var(--accent); margin: 0; }
+#excerpts { min-height: 5rem; }
+#focus-choices { padding: .5rem .85rem .75rem; border: 1px solid var(--line); border-radius: .45rem; }
+#focus-choices label { margin: .25rem 0 0; }
+#traits { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .9rem; }
+#traits caption { text-align: left; font-weight: 650; margin-bottom: .4rem; }
+#traits td, #traits th { border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; padding: .45rem .3rem; overflow-wrap: anywhere; }
+#traits small { display: block; color: var(--quiet); margin-top: .2rem; }
+#findings a { color: var(--accent); }
+#traits th[scope="row"] { hyphens: auto; }
+@media (max-width: 480px) { #traits thead th:first-child { width: 40%; } }
 @media (max-width: 730px) { .workspace, .comparison { grid-template-columns: minmax(0, 1fr); } }

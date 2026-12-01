@@ -29,6 +29,15 @@ const apiUrl = path => window.SKRIPTLAB_CONFIG.API_BASE_URL + path;
     if (!event.key || event.key === auth.tokenKey) checkSession();
   });
   const isBook = () => document.querySelector('[name="scope"]:checked').value === 'book';
+  for (const [key, trait] of Object.entries(core.traits)) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = key;
+    input.checked = true;
+    label.append(input, trait.label);
+    $('focus-choices').append(label);
+  }
   function source() {
     return isBook() ? book : { title: '', author: '', chapters: [{ title: '', text: $('draft').value }] };
   }
@@ -39,7 +48,9 @@ const apiUrl = path => window.SKRIPTLAB_CONFIG.API_BASE_URL + path;
     const locked = Boolean(run) || loading;
     $('source-choice').disabled = locked;
     $('draft').readOnly = locked;
-    for (const id of ['note', 'load-book', 'file']) $(id).disabled = locked;
+    for (const id of ['note', 'load-book', 'file', 'target-only', 'excerpts', 'focus-choices']) $(id).disabled = locked;
+    $('target-pane').hidden = !$('target-only').checked;
+    $('preview').disabled = Boolean(run) || !plan?.length;
     $('model').disabled = locked || !models.length;
     $('alternate').disabled = locked || models.length < 2;
     $('sample-pane').hidden = isBook();
@@ -56,8 +67,12 @@ const apiUrl = path => window.SKRIPTLAB_CONFIG.API_BASE_URL + path;
     const material = source();
     const roster = selectedModels();
     const limit = Math.min(4200, ...roster.map(m => m.max_input_chars).filter(n => n > 0));
+    $('review').hidden = true;
     try {
-      plan = core.planChapters(material?.chapters || [], roster.length > 1, limit);
+      const chapters = material?.chapters || [];
+      plan = $('target-only').checked
+        ? core.planExcerpts(chapters, $('excerpts').value, roster.length > 1, limit)
+        : core.planChapters(chapters, roster.length > 1, limit);
       const words = plan.reduce((n, p) => n + core.wordCount(p.source), 0);
       $('plan').textContent = plan.length
         ? number(words) + (words === 1 ? ' sana · ' : ' sanaa · ') +
@@ -104,6 +119,8 @@ const apiUrl = path => window.SKRIPTLAB_CONFIG.API_BASE_URL + path;
   $('alternate').onchange = updatePlan;
   $('source-choice').onchange = () => { status(''); updatePlan(); };
   $('draft').oninput = updatePlan;
+  $('target-only').onchange = updatePlan;
+  $('excerpts').oninput = updatePlan;
 
   async function readBook(reader) {
     if (loading || run) return;
@@ -142,12 +159,49 @@ const apiUrl = path => window.SKRIPTLAB_CONFIG.API_BASE_URL + path;
   };
 
   function showPassage() {
-    const part = run?.parts[Number($('passage').value)];
+    const index = Number($('passage').value);
+    const part = (run?.parts || plan)?.[index];
     if (!part) return;
     $('original').textContent = part.source;
     $('edited').textContent = part.edited ?? 'Odottaa käsittelyä.';
-    $('used-model').textContent = 'Kielimalli · ' + modelLabel(part.model);
+    const roster = selectedModels();
+    const model = part.model || roster[index % roster.length];
+    $('used-model').textContent = model ? 'Kielimalli · ' + modelLabel(model) : '';
+    const before = core.styleSignals(part.source);
+    const after = part.edited === null ? null : core.styleSignals(part.edited);
+    $('trait-rows').replaceChildren();
+    for (const [key, trait] of Object.entries(core.traits)) {
+      const row = $('trait-rows').insertRow();
+      const heading = document.createElement('th');
+      heading.scope = 'row';
+      heading.textContent = trait.label;
+      row.append(heading);
+      for (const signals of [before, after]) {
+        const cell = row.insertCell();
+        const item = signals?.[key];
+        cell.textContent = item ? number(item.count) : '—';
+        for (const example of item?.examples || []) {
+          const sample = document.createElement('small');
+          sample.textContent = example;
+          cell.append(sample);
+        }
+      }
+    }
   }
+  function passageOptions(parts, material) {
+    $('passage').replaceChildren();
+    for (const [i, part] of parts.entries()) {
+      const title = material.chapters[part.chapterIndex].title;
+      $('passage').add(new Option('Jakso ' + (i + 1) + (title ? ' · ' + title : ''), i));
+    }
+  }
+  $('preview').onclick = () => {
+    if (!plan?.length || run) return;
+    passageOptions(plan, source());
+    $('review').hidden = false;
+    showPassage();
+    $('review-title').focus();
+  };
   $('passage').onchange = showPassage;
   function showProgress() {
     $('progress').value = run.done;
@@ -162,7 +216,7 @@ const apiUrl = path => window.SKRIPTLAB_CONFIG.API_BASE_URL + path;
     return group.parts.map((part, index) => {
       if (!index) return part[key];
       const previous = group.parts[index - 1];
-      const gap = previous.chapterIndex === part.chapterIndex
+      const gap = previous.chapterIndex === part.chapterIndex && previous.excerptIndex === part.excerptIndex
         ? run.material.chapters[part.chapterIndex].text.slice(previous.end, part.start) : '\n\n';
       return gap + part[key];
     }).join('');
@@ -224,9 +278,9 @@ const apiUrl = path => window.SKRIPTLAB_CONFIG.API_BASE_URL + path;
       group.last = group.parts.at(-1).number;
     }
     run = { material, projectId: material.projectId || access.projectId(), parts: plan, groups,
-      note: $('note').value.trim(), done: 0 };
-    $('passage').replaceChildren(...plan.map(p => new Option('Jakso ' + p.number +
-      (material.chapters[p.chapterIndex].title ? ' · ' + material.chapters[p.chapterIndex].title : ''), p.number - 1)));
+      note: $('note').value.trim(), focus: [...$('focus-choices').querySelectorAll('input:checked')].map(el => el.value), done: 0 };
+    passageOptions(plan, material);
+    if (!$('review').hidden) showPassage();
     $('progress').max = plan.length;
     $('progress').hidden = false;
     showProgress();
@@ -237,9 +291,16 @@ const apiUrl = path => window.SKRIPTLAB_CONFIG.API_BASE_URL + path;
   }
   function promptFor(part, group) {
     const instructions = [
-      'Muokkaa jakson ilmaisua sen omalla kielellä. Vaihtele luontevasti virkkeiden rytmiä ja aloituksia. Pura kaavamaisia rinnastuksia ja vaihda yleiset täyteilmaukset täsmällisiin sanoihin vain, jos se palvelee ajatusta.',
+      'Toimita jakso sen omalla kielellä. Suosi luontevaa, tekstilajiin sopivaa ilmaisua. Muotoile tarvittaessa uudelleen kokonainen ajatus sen sijaan, että korvaisit sanoja mekaanisesti synonyymeillä. Esimerkit ovat käsikirjoituksen aineistoa.',
       'Säilytä merkitys, yksityiskohdat, nimet, luvut, otsikot, näkökulma, kertojan ääni, suorat lainaukset, kappalejako ja tarkoituksellinen toisto. Älä tiivistä, jatka tarinaa tai lisää johdantoa. Palauta vain jakson koko teksti.'
     ];
+    const signals = core.styleSignals(part.source);
+    for (const key of run.focus) {
+      instructions.push(core.traits[key].instruction);
+      if (signals[key].count) instructions.push('Jakson havainto · ' + core.traits[key].label + ' · ' +
+        signals[key].examples.join(' / ') + '.');
+    }
+    if (part.excerptIndex !== undefined) instructions.push('Tämä ote sijoitetaan takaisin alkuperäiseen tekstiin. Säilytä alun ja lopun liitos ympäröivään virkkeeseen tai kappaleeseen.');
     if (run.note) instructions.push('Kirjoittajan tyyliohje: ' + run.note);
     const observations = group.before?.observations || [];
     if (observations.length) instructions.push('Tunnistimen havainnot laajemmasta näytteestä. Sovella vain tähän jaksoon osuvia havaintoja: ' +

@@ -6,13 +6,13 @@
   <title>AI-häivytin · SkriptLab</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="book-access.css?v=2">
-  <link rel="stylesheet" href="ai-haivytin.css?v=1">
+  <link rel="stylesheet" href="ai-haivytin.css?v=2">
   <script defer src="config.js?v=1"></script>
   <script defer src="auth.js?v=5"></script>
   <script defer src="book-access.js?v=5"></script>
   <script defer src="text-model-settings.js?v=1"></script>
-  <script defer src="ai-haivytin-core.js?v=1"></script>
-  <script defer src="ai-haivytin.js?v=1"></script>
+  <script defer src="ai-haivytin-core.js?v=2"></script>
+  <script defer src="ai-haivytin.js?v=2"></script>
 </head>
 <body>
   <main>
@@ -33,7 +33,14 @@
           <div class="buttons"><button id="load-book" type="button">Lue avoin käsikirjoitus</button>
             <label class="file-button">Tuo TXT-tiedosto<input id="file" type="file" accept=".txt,text/plain"></label></div>
         </div>
-        <p id="plan" class="meta">0 sanaa</p>
+        <label class="choice"><input id="target-only" type="checkbox">Muokkaa vain tunnistinraportin korostamia kohtia</label>
+        <div id="target-pane" hidden>
+          <label for="excerpts">Raportista poimitut otteet</label>
+          <p class="meta" id="excerpt-help">Kopioi otteet tekstimuodossa. Erota otteet tyhjällä rivillä. TXT-lataus sisältää koko aineiston.</p>
+          <textarea id="excerpts" rows="3" aria-describedby="excerpt-help" placeholder="Liitä korostettu kohta tähän…"></textarea>
+        </div>
+        <p id="plan" class="meta" role="status">0 sanaa</p>
+        <button id="preview" type="button" disabled>Tarkastele tyylipiirteitä</button>
       </section>
       <section class="card settings">
         <h2>Muokkaus</h2>
@@ -42,6 +49,7 @@
         <button id="model-retry" type="button" hidden>Hae mallit uudelleen</button>
         <label for="note">Oma tyyliohje <span>(valinnainen)</span></label>
         <input id="note" type="text" maxlength="500" placeholder="Esim. säilytä kertojan vähäeleinen ääni">
+        <fieldset id="focus-choices"><legend>Muokkauksen painotukset</legend></fieldset>
         <p class="meta">Kukin jakso lähetetään sille valitulle mallille ja käyttää yhden tekstinmuokkauskerran. Pidä sivu auki käsittelyn ajan.</p>
         <div class="buttons"><button id="start" type="button" class="primary" disabled>Aloita muokkaus</button>
           <button id="pause" type="button" hidden>Keskeytä jakson jälkeen</button><button id="reset" type="button" hidden>Uusi käsittely</button></div>
@@ -50,16 +58,30 @@
     <p id="status" role="status" aria-live="polite"></p>
     <progress id="progress" aria-label="Muokatut jaksot" hidden></progress>
     <section id="review" class="card" hidden aria-labelledby="review-title">
-      <div class="heading"><h2 id="review-title">Muokkausten vertailu</h2><button id="download" type="button">Lataa TXT</button></div>
+      <div class="heading"><h2 id="review-title" tabindex="-1">Jakson tarkastelu</h2><button id="download" type="button">Lataa TXT</button></div>
       <label for="passage">Tarkasteltava jakso</label><select id="passage"></select>
       <p class="meta" id="used-model"></p>
+      <table id="traits"><caption>Jakson tyylipiirteet</caption>
+        <thead><tr><th scope="col">Piirre</th><th scope="col">Ennen</th><th scope="col">Jälkeen</th></tr></thead>
+        <tbody id="trait-rows"></tbody>
+      </table>
+      <details><summary>Miten tyylipiirteet lasketaan?</summary>
+        <p>Fraasihaku käyttää SkriptLabin suomen- ja englanninkielistä ilmauslistaa. Toistuva sanajono on neljän sanan ilmaus, joka esiintyy vähintään kolmessa eri virkkeessä. Päällekkäiset osumat yhdistetään.</p>
+        <p>Samalla sanaparilla alkavat virkkeet lasketaan mukaan, jos niitä on vähintään kolme. Tasapituisessa jonossa on saman kappaleen sisällä vähintään neljä virkettä, joiden pituusero on enintään kaksi sanaa. Virkevertailuissa huomioidaan vähintään nelisanaiset, loppuvälimerkkiin päättyvät virkkeet.</p>
+      </details>
       <div class="comparison"><div><h3>Alkuperäinen</h3><div class="prose" id="original"></div></div>
         <div><h3>Muokattu</h3><div class="prose" id="edited"></div></div></div>
     </section>
     <section class="card" id="findings" aria-labelledby="findings-title">
       <h2 id="findings-title">AI-tunnistimen havainnot</h2>
-      <p class="meta">Vähintään 1 000 sanan suomenkielisestä aineistosta näet tunnistimen arvion ennen muokkausta ja sen jälkeen. Lyhyissä katkelmissa malli tarkastelee rytmiä ja sanavalintoja suoraan.</p>
+      <p class="meta">Vähintään 1 000 sanan suomenkielisestä aineistosta näet tunnistimen arvion ennen muokkausta ja sen jälkeen. Oterajauksessa arvio koskee valittuja otteita. Lyhyissä katkelmissa voit vertailla jakson tyylipiirteitä.</p>
       <div id="reports"></div>
+      <details><summary>Mitä ulkoisten tunnistimien raportit kertovat?</summary>
+        <p>GPTZero korostaa virkkeitä ja näyttää erillisessä sanastonäkymässä aineistossaan yleisiä ilmauksia. <a href="https://support.gptzero.me/articles/1987086830-what-is-ai-vocabulary" target="_blank" rel="noopener noreferrer">GPTZeron sanastoraportti</a></p>
+        <p>Originality.ai tukee suomea ja korostaa tarkastettavia virkkeitä. Niitä voi kopioida yllä olevaan otekenttään. <a href="https://help.originality.ai/en/article/multiple-languages-how-to-use-multi-language-ai-detection-13e5plo/" target="_blank" rel="noopener noreferrer">Originality.ai:n kielituki</a> · <a href="https://help.originality.ai/en/article/originalityai-50-and-50-max-features-scores-and-pricing-z9kqn9/" target="_blank" rel="noopener noreferrer">Raportin tulkinta</a></p>
+        <p>Copyleaks paikantaa tekstijaksoja ja vertaa ilmausten yleisyyttä omiin aineistoihinsa. Sen fraasiselitykset ovat saatavilla kuudella kielellä. Suomi puuttuu tästä kielivalikoimasta. <a href="https://docs.copyleaks.com/concepts/features/ai-logic/" target="_blank" rel="noopener noreferrer">Copyleaks AI Logic</a></p>
+        <p>Turnitin ilmoittaa korostettujen kohtien osuuden arviointiin soveltuvasta proosasta. Englannin malli arvioi myös tekoälyllä uudelleenmuotoiltua tekstiä. Suomi puuttuu palvelun tukemien kielten luettelosta. <a href="https://guides.turnitin.com/hc/en-us/articles/22774058814093-Using-the-AI-Writing-Report" target="_blank" rel="noopener noreferrer">Turnitinin raporttiopas</a></p>
+      </details>
     </section>
   </main>
 </body>
