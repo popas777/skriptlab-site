@@ -32,9 +32,9 @@ test('demo navigation exposes exactly the eight requested modules despite old br
   assert.equal(allowed('view-unknown'), false);
 });
 
-test('library readers see exactly Library, Authors, Recommendations and Subscriptions even with stale broad grants', () => {
+test('library readers see only the library modules, including Book Presentations, despite stale broad grants', () => {
   const allowed = navigation(false, 'library_reader', true);
-  assert.deepEqual(navViews.filter(allowed), ['view-kirjasto', 'view-kirjailijat', 'view-kirjasuositukset', 'view-tilaukset']);
+  assert.deepEqual(navViews.filter(allowed), ['view-kirjasto', 'view-kirjailijat', 'view-kirjaesittelyt', 'view-kirjasuositukset', 'view-tilaukset']);
   assert.equal(allowed('view-kirjoita'), false);
   assert.equal(allowed('view-unknown'), false);
 });
@@ -53,7 +53,7 @@ test('biography module menu follows effective account and book grants', () => {
     navViewFor: view => view,
   });
   let snapshot = null;
-  vm.runInContext(source.slice(source.indexOf('    const accessModuleViews ='), source.indexOf('    function customAccessViews()')), context);
+  vm.runInContext(source.slice(source.indexOf('    const libraryViews ='), source.indexOf('    function customAccessViews()')), context);
   const allowed = view => context.hasWorkspaceAccess(view);
   assert.equal(allowed('view-kirjani'), true);
   assert.equal(allowed('view-elamakerta'), true);

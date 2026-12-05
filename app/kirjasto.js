@@ -8,6 +8,7 @@
   const AUTH_TOKEN_KEY = "skriptlab_auth_token";
   const AUTH_USER_KEY = "skriptlab_auth_user";
   const AUDIO_TIMING_FEATURE_ENABLED = false;
+  const MAX_PRESENTATION_BYTES = 25 * 1024 * 1024;
   const discovery = window.SkriptLabLibraryDiscovery;
   const pricing = window.SkriptLabLibraryPricing;
   const publication = window.SkriptLabLibraryPublication;
@@ -242,6 +243,7 @@
       "add-work-title-input",
       "add-work-author-input",
       "add-work-description-input",
+      "add-work-presentation",
       "add-work-language",
       "add-work-cover",
       "add-work-audio",
@@ -2974,6 +2976,9 @@
       input.disabled = !importSelected;
       input.closest("label").hidden = !importSelected;
     });
+    const presentationInput = elements["add-work-presentation"];
+    presentationInput.disabled = Boolean(state.draftWork?.id);
+    presentationInput.closest("label").hidden = presentationInput.disabled;
     elements["add-audio-order"].hidden = !importSelected || !state.importTracks.length;
   }
 
@@ -3068,7 +3073,7 @@
     return `${base}.txt`;
   }
 
-  async function createImportDraft(metadata) {
+  async function createImportDraft(metadata, presentation) {
     const contentSource = validateImportSource();
     if (!contentSource) return null;
     if (state.importTracks.length > 200 || state.importTracks.reduce((size, track) => size + track.file.size, 0) > 1536 * 1024 * 1024) {
@@ -3089,12 +3094,13 @@
     for (const track of state.importTracks) form.append("audio_files", track.file);
     form.append("audio_titles", JSON.stringify(state.importTracks.map(track => track.title)));
     if (elements["add-work-pdf"].files?.[0]) form.append("pdf", elements["add-work-pdf"].files[0]);
+    if (presentation) form.append("presentation", presentation);
     form.append("status", "draft");
     form.append("rights_confirmed", "false");
     return requestJson(`${API_ROOT}/works/import`, { method: "POST", body: form });
   }
 
-  async function createProjectDraft(metadata) {
+  async function createProjectDraft(metadata, presentation) {
     const projectId = text(state.projectContext.projectId);
     if (!projectId) {
       showDialogNotice("Valitse SkriptLab-projekti ennen jatkamista.");
@@ -3116,6 +3122,12 @@
     Object.keys(payload).forEach((key) => {
       if (payload[key] === "") delete payload[key];
     });
+    if (presentation) {
+      const form = new FormData();
+      form.append("metadata", JSON.stringify(payload));
+      form.append("presentation", presentation);
+      return requestJson(`${API_ROOT}/works/from-project-with-presentation`, { method: "POST", body: form });
+    }
     return requestJson(`${API_ROOT}/works/from-project`, {
       method: "POST",
       body: JSON.stringify(payload),
@@ -3153,6 +3165,18 @@
     const intent = event.submitter?.dataset.addIntent || "review";
     state.addIntent = intent;
     elements["add-work-notice"].hidden = true;
+    const presentationInput = elements["add-work-presentation"];
+    const presentation = presentationInput.files[0];
+    if (presentation && (!/\.html?$/i.test(presentation.name) || !presentation.size)) {
+      showDialogNotice("Valitse kirjaesittelyksi HTML-tiedosto, jossa on sisältöä.");
+      presentationInput.focus();
+      return;
+    }
+    if (presentation?.size > MAX_PRESENTATION_BYTES) {
+      showDialogNotice("Kirjaesittelyn tiedosto saa olla enintään 25 MiB.");
+      presentationInput.focus();
+      return;
+    }
     const metadata = metadataFromForm();
     setAddBusy(true);
 
@@ -3162,14 +3186,15 @@
         payload = await updateExistingDraft(metadata);
       } else {
         payload = state.addSource === "project"
-          ? await createProjectDraft(metadata)
-          : await createImportDraft(metadata);
+          ? await createProjectDraft(metadata, presentation)
+          : await createImportDraft(metadata, presentation);
       }
       if (!payload) return;
       let work = payload.raw ? payload : normalizeWork(unwrapWork(payload));
       if (!work.id) throw new LibraryApiError("Palvelin ei palauttanut luonnoksen tunnistetta.", 500, payload);
       work = await refreshDraftWork(work);
       state.draftWork = work;
+      presentationInput.value = "";
 
       if (intent === "draft") {
         closeAddDialog();
@@ -3632,6 +3657,7 @@
       closeAddDialog();
     });
     elements["classification-back"].addEventListener("click", () => {
+      setAddSource(state.addSource);
       elements["add-work-classification-step"].hidden = true;
       elements["add-work-source-step"].hidden = false;
       elements["add-work-title"].textContent = "Muokkaa luonnoksen tietoja";

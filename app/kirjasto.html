@@ -481,6 +481,11 @@
             <span>Kuvaus <small>valinnainen</small></span>
             <textarea id="add-work-description-input" name="description" rows="3" maxlength="3000" placeholder="Lyhyt esittely teoksesta"></textarea>
           </label>
+          <label class="form-field file-inline metadata-wide" for="add-work-presentation">
+            <span>Kirjaesittely <small>valinnainen</small></span>
+            <input id="add-work-presentation" name="presentation" type="file" accept=".html,.htm,text/html" aria-describedby="add-work-presentation-help">
+            <small id="add-work-presentation-help">Voit käyttää Grafiikan lisätyökaluista ladattua HTML-tiedostoa (enintään 25 MiB). Tallennettu sivu löytyy Kirjaesittelyt-moduulista.</small>
+          </label>
           <label class="form-field" for="add-work-language">
             <span>Kieli</span>
             <select id="add-work-language" name="language">
@@ -641,6 +646,6 @@
   <script src="library-publication.js?v=1"></script>
   <script src="library-original-language.js?v=1"></script>
   <script src="library-reading-editions.js?v=1"></script>
-  <script src="kirjasto.js?v=23"></script>
+  <script src="kirjasto.js?v=24"></script>
 </body>
 </html>

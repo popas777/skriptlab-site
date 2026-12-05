@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Kirjaesittelyt – SkriptLab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400..700&amp;family=Inter:wght@400..700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="kirjailijat.css?v=3">
+  <link rel="stylesheet" href="kirjaesittelyt.css?v=1">
+  <script defer src="config.js?v=1"></script>
+  <script defer src="auth.js?v=5"></script>
+  <script defer src="kirjaesittelyt.js?v=1"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Siirry sisältöön</a>
+  <main class="authors-page presentations-page" id="content" tabindex="-1">
+    <header class="directory-heading">
+      <h1>Kirjaesittelyt</h1>
+    </header>
+    <form class="author-search" id="presentation-search" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+      <label class="sr-only" for="presentation-query">Hae kirjan nimellä tai tekijällä</label>
+      <input id="presentation-query" name="q" type="search" placeholder="Hae kirjan nimellä tai tekijällä" autocomplete="off">
+      <button class="sr-only" type="submit">Hae</button>
+    </form>
+    <p id="presentation-status" class="presentation-status" role="status">Ladataan kirjaesittelyjä…</p>
+    <ul id="presentation-list" class="presentation-list" aria-label="Kirjaesittelyt" hidden></ul>
+    <button id="presentation-retry" class="presentation-retry" type="button" hidden>Yritä uudelleen</button>
+  </main>
+</body>
+</html>

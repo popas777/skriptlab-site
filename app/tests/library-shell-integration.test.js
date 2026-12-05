@@ -15,25 +15,28 @@ function numericAssetVersion(source, assetName) {
   return Number(match[1]);
 }
 
-test('Library follows corrections, then Authors, and is mounted in an accessible iframe', () => {
+test('Library, Authors and Book Presentations are adjacent and use accessible iframes', () => {
   const correctionsNav = indexHtml.indexOf('data-view="view-korjaukset"');
   const libraryNav = indexHtml.indexOf('data-view="view-kirjasto"');
   const navEnd = indexHtml.indexOf('</ul>', libraryNav);
   const libraryNavEnd = indexHtml.indexOf('</li>', libraryNav) + '</li>'.length;
   assert.ok(correctionsNav >= 0 && correctionsNav < libraryNav && libraryNav < navEnd);
-  assert.match(indexHtml.slice(libraryNavEnd, navEnd), /data-view="view-kirjailijat"/);
+  assert.match(indexHtml.slice(libraryNavEnd, navEnd), /^\s*<li data-view="view-kirjailijat">Kirjailijat<\/li>\s*<li data-view="view-kirjaesittelyt">Kirjaesittelyt<\/li>/);
   assert.match(indexHtml, /id="kirjailijat-frame"[\s\S]*?src="kirjailijat\.html\?v=3"/);
+  assert.match(indexHtml, /id="kirjaesittelyt-frame"[^>]*src="kirjaesittelyt\.html\?v=1" title="Kirjaesittelyt"[^>]*loading="lazy"/);
 
   assert.match(
     indexHtml,
-    /id=["']view-kirjasto["'][^>]*class=["'][^"']*view-section[^"']*hidden[^"']*["'][\s\S]*?<iframe\b(?=[^>]*id=["']kirjasto-frame["'])(?=[^>]*class=["']kirjasto-frame["'])(?=[^>]*src=["']kirjasto\.html\?v=17["'])(?=[^>]*title=["']Julkaistujen teosten kirjasto["'])/
+    /id=["']view-kirjasto["'][^>]*class=["'][^"']*view-section[^"']*hidden[^"']*["'][\s\S]*?<iframe\b(?=[^>]*id=["']kirjasto-frame["'])(?=[^>]*class=["']kirjasto-frame["'])(?=[^>]*src=["']kirjasto\.html\?v=18["'])(?=[^>]*title=["']Julkaistujen teosten kirjasto["'])/
   );
   assert.match(indexHtml, /id=["']kirjasto-frame["'][\s\S]*?loading=["']lazy["']/);
 });
 
 test('Library access is limited to full-workspace roles or an explicitly allowed access module', () => {
   assert.match(appJs, /const\s+fullWorkspaceRoles\s*=\s*new Set\(\[['"]admin['"],\s*['"]test_user['"]\]\)/);
-  assert.match(appJs, /published_library:\s*\[['"]view-kirjasto['"],\s*['"]view-kirjailijat['"],\s*['"]view-kirjasuositukset['"],\s*['"]view-tilaukset['"]\]/);
+  assert.match(appJs, /const libraryViews = \['view-kirjasto', 'view-kirjailijat', 'view-kirjaesittelyt', 'view-kirjasuositukset', 'view-tilaukset'\]/);
+  assert.match(appJs, /published_library: libraryViews/);
+  assert.match(appJs, /includes\('published_library'\)\s*&& libraryViews\.includes\(viewId\)/);
 
   const writerViews = appJs.match(/const\s+writerViews\s*=\s*new Set\(\[([^\]]+)\]\)/);
   const biographyViews = appJs.match(/const\s+biographyViews\s*=\s*new Set\(\[([^\]]+)\]\)/);
@@ -59,8 +62,8 @@ test('Full-workspace roles pin the allowed Library nav item in the collapsed mod
     appJs,
     /const pinnedLibraryItem = canSeeAllModules\s*\?\s*availableItems\.find\(item => item\.dataset\.view === ['"]view-kirjasto['"]\)\s*:\s*null/
   );
-  assert.match(appJs, /reserveCollapsedItem\(pinnedLibraryItem\)/);
-  assert.match(appJs, /reserveCollapsedItem\(activeItem, pinnedLibraryItem\)/);
+  assert.match(appJs, /pinnedLibraryItems\.forEach\(reserveCollapsedItem\)/);
+  assert.match(appJs, /reserveCollapsedItem\(activeItem\)/);
 
   const accessFiltering = appJs.indexOf("if (!isViewAllowed(viewId))");
   const overflowFiltering = appJs.indexOf("const availableItems = Array.from(navMenu.querySelectorAll('li[data-view]'))");
@@ -93,7 +96,8 @@ test('Production and correction flows can open the Library publish form through 
 
 test('Library gets an independent top-bar context and a responsive full-height frame', () => {
   assert.match(appJs, /canonicalViewId\(viewId\)\s*===\s*['"]view-kirjasto['"][\s\S]*?Kirjasto: julkaistut teokset/);
-  assert.match(appJs, /button\.hidden\s*=\s*\['view-kirjasto', 'view-kirjailijat', 'view-kirjasuositukset', 'view-tilaukset'\]\.includes\(currentViewId\)/);
+  assert.match(appJs, /button\.hidden\s*=\s*libraryViews\.includes\(currentViewId\)/);
+  assert.match(appJs, /if \(viewId === 'view-kirjaesittelyt'\) \{[\s\S]*?postMessage\(\s*\{ type: 'skriptlab:book-presentations-open' \}/);
   assert.match(appCss, /\.kirjasto-frame,/);
   assert.match(appCss, /\.kirjasto-frame\s*\{[\s\S]*?height:\s*calc\(100dvh\s*-\s*var\(--topbar-height\)/);
   assert.match(appCss, /@media\s*\(max-width:\s*860px\)[\s\S]*?\.kirjasto-frame\s*\{/);
@@ -101,7 +105,7 @@ test('Library gets an independent top-bar context and a responsive full-height f
 });
 
 test('Shell assets use the current cache versions', () => {
-  assert.equal(numericAssetVersion(indexHtml, 'styles.css'), 127);
+  assert.equal(numericAssetVersion(indexHtml, 'styles.css'), 128);
   assert.ok(numericAssetVersion(indexHtml, 'app.js') >= 241);
-  assert.equal(numericAssetVersion(indexHtml, 'kirjasto.html'), 17);
+  assert.equal(numericAssetVersion(indexHtml, 'kirjasto.html'), 18);
 });

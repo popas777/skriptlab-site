@@ -806,12 +806,13 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
     ]);
     const biographyViews = new Set(['view-kirjani', 'view-kehityseditointi', 'view-kirjoita-editoi', 'view-minun-aaneni', 'view-mobiilieditori', 'view-ai-tyonkulku', 'view-viimeistely', 'view-korjaukset', 'view-elamakerta', 'view-oikoluku', 'view-kuvitus', 'view-notebooklm', 'view-oheisaineistot', 'view-taitto', 'view-tuotetiedot', 'view-markkinointi', 'view-audio', 'view-video', 'view-3d-studio', 'view-julkaisupaketti', 'view-julkaise']);
     const basicHiddenViews = new Set(['view-skill', 'view-notebooklm']);
+    const libraryViews = ['view-kirjasto', 'view-kirjailijat', 'view-kirjaesittelyt', 'view-kirjasuositukset', 'view-tilaukset'];
     const basicCoreViews = new Set([
         'view-kirjani', 'view-analyysi', 'view-ai-tunnistin', 'view-ai-haivytin', 'view-kehityseditointi',
         'view-kirjoita-editoi', 'view-minun-aaneni', 'view-mobiilieditori', 'view-oikoluku',
         'view-kaannoksen-viimeistely', 'view-kuvitus',
         'view-taitto', 'view-tuotetiedot', 'view-julkaisupaketti',
-        'view-audio', 'view-kuvakertomus', 'view-viimeistely', 'view-kirjasto', 'view-kirjailijat', 'view-kirjasuositukset', 'view-tilaukset'
+        'view-audio', 'view-kuvakertomus', 'view-viimeistely', ...libraryViews
     ]);
     const accessModuleViews = {
         manuscripts: ['view-kirjani'],
@@ -845,7 +846,7 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
         timeline: ['view-aikajana'],
         versions: ['view-viimeistely'],
         correction_reprints: ['view-korjaukset', 'view-julkaisupaketti'],
-        published_library: ['view-kirjasto', 'view-kirjailijat', 'view-kirjasuositukset', 'view-tilaukset']
+        published_library: libraryViews
     };
     function hasWorkspaceAccess(viewId) {
         const snapshot = window.SkriptLabBookAccess?.getSnapshot();
@@ -1573,7 +1574,7 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
     function renderTopVersionBadge() {
         const button = document.getElementById('top-version-btn');
         if (!button) return;
-        button.hidden = ['view-kirjasto', 'view-kirjailijat', 'view-kirjasuositukset', 'view-tilaukset'].includes(currentViewId) || !isViewAllowed('view-viimeistely');
+        button.hidden = libraryViews.includes(currentViewId) || !isViewAllowed('view-viimeistely');
         if (button.hidden) return;
         const hasProject = Boolean(window.manuscriptData?.id);
         button.disabled = !hasProject;
@@ -5201,7 +5202,7 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
         viewId = canonicalViewId(viewId);
         if (libraryReaderMode) {
             return currentUser?.allowed_modules?.includes('published_library')
-                && ['view-kirjasto', 'view-kirjailijat', 'view-kirjasuositukset', 'view-tilaukset'].includes(viewId);
+                && libraryViews.includes(viewId);
         }
         if (viewId === 'view-elamakerta' && (!verifiedSessionToken || !hasWorkspaceAccess(viewId))) return false;
         if (viewId === 'view-kuvakertomus' && !verifiedSessionToken) return false;
@@ -5274,30 +5275,21 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
         const pinnedLibraryItem = canSeeAllModules
             ? availableItems.find(item => item.dataset.view === 'view-kirjasto')
             : null;
-        const pinnedAuthorsItem = pinnedLibraryItem
-            ? availableItems.find(item => item.dataset.view === 'view-kirjailijat')
-            : null;
-        const pinnedRecommendationsItem = pinnedLibraryItem
-            ? availableItems.find(item => item.dataset.view === 'view-kirjasuositukset')
-            : null;
-        const pinnedSubscriptionsItem = pinnedLibraryItem
-            ? availableItems.find(item => item.dataset.view === 'view-tilaukset')
-            : null;
+        const pinnedLibraryItems = pinnedLibraryItem
+            ? availableItems.filter(item => libraryViews.includes(item.dataset.view))
+            : [];
         const activeItem = availableItems.find(item => item.classList.contains('active'));
-        function reserveCollapsedItem(item, protectedItem = null) {
+        function reserveCollapsedItem(item) {
             if (!item || collapsedVisibleItems.has(item)) return;
             const displacedItem = Array.from(collapsedVisibleItems)
                 .reverse()
-                .find(candidate => candidate !== protectedItem && candidate !== pinnedAuthorsItem && candidate !== pinnedRecommendationsItem && candidate !== pinnedSubscriptionsItem);
+                .find(candidate => !pinnedLibraryItems.includes(candidate));
             if (displacedItem) collapsedVisibleItems.delete(displacedItem);
             collapsedVisibleItems.add(item);
         }
         if (!showExpandedMenu) {
-            reserveCollapsedItem(pinnedLibraryItem);
-            reserveCollapsedItem(pinnedAuthorsItem, pinnedLibraryItem);
-            reserveCollapsedItem(pinnedRecommendationsItem, pinnedLibraryItem);
-            reserveCollapsedItem(pinnedSubscriptionsItem, pinnedLibraryItem);
-            reserveCollapsedItem(activeItem, pinnedLibraryItem);
+            pinnedLibraryItems.forEach(reserveCollapsedItem);
+            reserveCollapsedItem(activeItem);
         }
         availableItems.forEach(item => {
             item.classList.toggle(
@@ -5352,6 +5344,8 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
                 topBookName.textContent = 'Kirjasto: julkaistut teokset';
             } else if (canonicalViewId(viewId) === 'view-kirjailijat') {
                 topBookName.textContent = 'Kirjailijat: esittelyt ja teokset';
+            } else if (canonicalViewId(viewId) === 'view-kirjaesittelyt') {
+                topBookName.textContent = 'Kirjaesittelyt';
             } else if (canonicalViewId(viewId) === 'view-kirjasuositukset') {
                 topBookName.textContent = 'Kirjasuositukset';
             } else if (canonicalViewId(viewId) === 'view-tilaukset') {
@@ -5487,6 +5481,11 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
         if (viewId === 'view-kirjasto') {
             refreshLibraryFrame();
         }
+        if (viewId === 'view-kirjaesittelyt') {
+            document.getElementById('kirjaesittelyt-frame')?.contentWindow?.postMessage(
+                { type: 'skriptlab:book-presentations-open' }, window.location.origin
+            );
+        }
         if (viewId === 'view-julkaisupaketti') {
             loadPublicationPackageReadiness();
         }
@@ -5589,7 +5588,7 @@ Raportoi vain kohdat, jotka kannattaa ihmisen tarkistaa. Älä keksi ongelmia. �
             applyShowcaseTerminology(document.getElementById(nextViewId));
         });
     });
-    const linkedView = { '#elamakerta': 'view-elamakerta', '#minun-aaneni': 'view-minun-aaneni', '#kirjasuositukset': 'view-kirjasuositukset', '#kuvakertomus': 'view-kuvakertomus', '#ai-haivytin': 'view-ai-haivytin' }[window.location.hash];
+    const linkedView = { '#elamakerta': 'view-elamakerta', '#minun-aaneni': 'view-minun-aaneni', '#kirjaesittelyt': 'view-kirjaesittelyt', '#kirjasuositukset': 'view-kirjasuositukset', '#kuvakertomus': 'view-kuvakertomus', '#ai-haivytin': 'view-ai-haivytin' }[window.location.hash];
     openModule(linkedView || currentViewId);
     
     // Alistetaan globaaliksi, jotta onclickit HTML:ssä toimivat
