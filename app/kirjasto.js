@@ -1023,8 +1023,9 @@
     elements["library-page-summary"].textContent = `Näytetään ${state.works.length} / ${state.total} teosta`;
     elements["library-load-more"].hidden = !state.nextCursor;
     elements["library-filter-summary"].hidden = !hasFilters();
+    const mediaLabel = { read: "Luettavat", audio: "Kuunneltavat", dynamic: "Dynaamiset" }[state.media];
     elements["library-active-filters"].textContent = [state.query ? `Haku: ${state.query}` : "",
-      state.media === "audio" ? "Kuunneltavat" : (state.media === "read" ? "Luettavat" : ""),
+      mediaLabel,
       state.availableThemes.get(state.theme) || state.theme,
       state.originalLanguage ? `Alkukieli: ${originalLanguage.label(state.originalLanguage === "unknown" ? "" : state.originalLanguage)}` : "",
       state.audience === "children_youth" ? "Lapset ja nuoret" : (state.audience === "adults" ? "Aikuiset" : "")].filter(Boolean).join(" · ");
