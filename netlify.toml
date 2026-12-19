@@ -22,9 +22,20 @@
   status = 301
   force = true
 
-# Only the unlisted Vuorolinja browser demo.
+# Keep previously shared demo links working, including role fragments.
+[[redirects]]
+  from = "/vuorolinja"
+  to = "/HRKitLab/"
+  status = 301
+
+[[redirects]]
+  from = "/vuorolinja/*"
+  to = "/HRKitLab/:splat"
+  status = 301
+
+# Only the unlisted HRKitLab browser demo.
 [[headers]]
-  for = "/vuorolinja/*"
+  for = "/HRKitLab/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow, noarchive"
     Referrer-Policy = "no-referrer"
