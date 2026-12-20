@@ -22,20 +22,40 @@
   status = 301
   force = true
 
-# Keep previously shared demo links working, including role fragments.
+# Preserve previously shared demo links and browser fragments.
+[[redirects]]
+  from = "/HRKitLab"
+  to = "/HRki/"
+  status = 301
+
+[[redirects]]
+  from = "/HRKitLab/*"
+  to = "/HRki/:splat"
+  status = 301
+
+[[redirects]]
+  from = "/hrkitlab"
+  to = "/HRki/"
+  status = 301
+
+[[redirects]]
+  from = "/hrkitlab/*"
+  to = "/HRki/:splat"
+  status = 301
+
 [[redirects]]
   from = "/vuorolinja"
-  to = "/HRKitLab/"
+  to = "/HRki/"
   status = 301
 
 [[redirects]]
   from = "/vuorolinja/*"
-  to = "/HRKitLab/:splat"
+  to = "/HRki/:splat"
   status = 301
 
-# Only the unlisted HRKitLab browser demo.
+# Only the unlisted HRkit browser demo.
 [[headers]]
-  for = "/HRKitLab/*"
+  for = "/HRki/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow, noarchive"
     Referrer-Policy = "no-referrer"
