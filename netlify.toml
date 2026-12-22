@@ -24,38 +24,48 @@
 
 # Preserve previously shared demo links and browser fragments.
 [[redirects]]
+  from = "/HRki"
+  to = "/HRkit/"
+  status = 301
+
+[[redirects]]
+  from = "/HRki/*"
+  to = "/HRkit/:splat"
+  status = 301
+
+[[redirects]]
   from = "/HRKitLab"
-  to = "/HRki/"
+  to = "/HRkit/"
   status = 301
 
 [[redirects]]
   from = "/HRKitLab/*"
-  to = "/HRki/:splat"
+  to = "/HRkit/:splat"
   status = 301
 
 [[redirects]]
   from = "/hrkitlab"
-  to = "/HRki/"
+  to = "/HRkit/"
   status = 301
 
 [[redirects]]
   from = "/hrkitlab/*"
-  to = "/HRki/:splat"
+  to = "/HRkit/:splat"
   status = 301
 
 [[redirects]]
   from = "/vuorolinja"
-  to = "/HRki/"
+  to = "/HRkit/"
   status = 301
 
 [[redirects]]
   from = "/vuorolinja/*"
-  to = "/HRki/:splat"
+  to = "/HRkit/:splat"
   status = 301
 
 # Only the unlisted HRkit browser demo.
 [[headers]]
-  for = "/HRki/*"
+  for = "/HRkit/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow, noarchive"
     Referrer-Policy = "no-referrer"
