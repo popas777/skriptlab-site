@@ -407,6 +407,20 @@ a {
   margin-top: 2.5rem;
 }
 
+@media (min-width: 721px) {
+  .hero-home .hero-actions {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    max-width: 760px;
+    align-items: stretch;
+  }
+
+  .hero-home .hero-actions a {
+    padding-inline: 0.5rem;
+    text-align: center;
+  }
+}
+
 .core-actions {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1612,15 +1626,7 @@ body.product-shot-modal-open {
   .feature-points {
     gap: 1px;
   }
-}
 
-@media (max-width: 900px) {
-  .workflow {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 720px) {
   .nav {
     padding: 0 1rem;
   }
@@ -1675,6 +1681,19 @@ body.product-shot-modal-open {
 
   .nav-links .lang-switch span {
     min-height: 34px;
+  }
+}
+
+@media (max-width: 900px) {
+  .workflow {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .pause-notice {
+    padding-block: 0;
+    line-height: 1.3;
   }
 
   .hero-inner,
